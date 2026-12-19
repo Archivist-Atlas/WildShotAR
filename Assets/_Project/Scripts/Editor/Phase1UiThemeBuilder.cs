@@ -353,6 +353,11 @@ namespace ARLaserTag.Editor
             Image playBtnImg = playSelectedBtn.GetComponent<Image>();
             TMP_Text playBtnTxt = playSelectedBtn.GetComponentInChildren<TMP_Text>();
 
+            Button quitGameMainBtn = CreateChamferedButton("QuitGameMainButton", menuSafe.transform, s.ChamferedButton,
+                "QUITTER", new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
+                new Vector2(-36f, 30f), new Vector2(240f, 86f), new Color(0.82f, 0.18f, 0.18f, 0.96f), 28, font);
+            AttachLoc(quitGameMainBtn.GetComponentInChildren<TMP_Text>(), "btn_quit");
+
             WireFields(modeMenuCtrl, new Dictionary<string, Object>
             {
                 { "bgSoloImage", bgSoloImg },
@@ -1185,6 +1190,7 @@ namespace ARLaserTag.Editor
                 { "confirmLanguageButton", confirmLanguageBtn },
                 { "settingsPanel", settingsPanel },
                 { "openSettingsMainButton", openSettingsMainBtn },
+                { "quitGameMainButton", quitGameMainBtn },
                 { "openSettingsPauseButton", openSettingsPauseBtn },
                 { "closeSettingsButton", closeSettingsBtn },
                 { "resetSettingsButton", resetSettingsBtn },

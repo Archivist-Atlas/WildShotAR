@@ -248,6 +248,20 @@ namespace ARLaserTag.Core
             uiManager?.ShowSafetyDisclaimer(true);
         }
 
+        private void HandleQuitGameRequested()
+        {
+            hapticManager?.TriggerLightTap();
+            ambientAudio?.PlayUiBack();
+            networkManager?.ShutdownCurrentSession();
+            arManager?.ShutdownARCamera();
+            PlayerPrefs.Save();
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+
         private void HandleLobbyBackPressed()
         {
             hapticManager?.TriggerLightTap();
@@ -1343,6 +1357,7 @@ namespace ARLaserTag.Core
                 uiManager.OnRestartRoundPressed += HandleRestartRoundPressed;
                 uiManager.OnSafetyAccepted += HandleSafetyAccepted;
                 uiManager.OnMainMenuBackPressed += HandleMainMenuBackPressed;
+                uiManager.OnQuitGameRequested += HandleQuitGameRequested;
                 uiManager.OnLobbyBackPressed += HandleLobbyBackPressed;
                 uiManager.OnOpenMultiplayerLobbyRequested += HandleOpenMultiplayerLobbyRequested;
                 uiManager.OnHostGameRequested += HandleHostGameRequested;
@@ -1485,6 +1500,7 @@ namespace ARLaserTag.Core
                 uiManager.OnRestartRoundPressed -= HandleRestartRoundPressed;
                 uiManager.OnSafetyAccepted -= HandleSafetyAccepted;
                 uiManager.OnMainMenuBackPressed -= HandleMainMenuBackPressed;
+                uiManager.OnQuitGameRequested -= HandleQuitGameRequested;
                 uiManager.OnLobbyBackPressed -= HandleLobbyBackPressed;
                 uiManager.OnOpenMultiplayerLobbyRequested -= HandleOpenMultiplayerLobbyRequested;
                 uiManager.OnHostGameRequested -= HandleHostGameRequested;

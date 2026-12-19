@@ -89,6 +89,7 @@ namespace ARLaserTag.UI
         [Header("Settings Modal (Volume, Gyro/Touch Sensitivity, Haptics)")]
         [SerializeField] private GameObject settingsPanel;
         [SerializeField] private Button openSettingsMainButton;
+        [SerializeField] private Button quitGameMainButton;
         [SerializeField] private Button openSettingsPauseButton;
         [SerializeField] private Button closeSettingsButton;
         [SerializeField] private Button resetSettingsButton;
@@ -198,6 +199,7 @@ namespace ARLaserTag.UI
         public event Action OnRestartRoundPressed;
         public event Action OnSafetyAccepted;
         public event Action OnMainMenuBackPressed;
+        public event Action OnQuitGameRequested;
         public event Action OnLobbyBackPressed;
         public event Action OnOpenMultiplayerLobbyRequested;
         public event Action<string> OnHostGameRequested;
@@ -1254,6 +1256,7 @@ namespace ARLaserTag.UI
             if (langPortugueseButton != null) langPortugueseButton.onClick.AddListener(HandleLangPtClick);
             if (confirmLanguageButton != null) confirmLanguageButton.onClick.AddListener(HandleConfirmLanguageClick);
             if (openSettingsMainButton != null) openSettingsMainButton.onClick.AddListener(HandleOpenSettingsClick);
+            if (quitGameMainButton != null) quitGameMainButton.onClick.AddListener(HandleQuitGameClick);
             if (openSettingsPauseButton != null) openSettingsPauseButton.onClick.AddListener(HandleOpenSettingsClick);
             if (closeSettingsButton != null) closeSettingsButton.onClick.AddListener(HandleCloseSettingsClick);
             if (resetSettingsButton != null) resetSettingsButton.onClick.AddListener(HandleResetSettingsClick);
@@ -1334,6 +1337,7 @@ namespace ARLaserTag.UI
             if (langPortugueseButton != null) langPortugueseButton.onClick.RemoveListener(HandleLangPtClick);
             if (confirmLanguageButton != null) confirmLanguageButton.onClick.RemoveListener(HandleConfirmLanguageClick);
             if (openSettingsMainButton != null) openSettingsMainButton.onClick.RemoveListener(HandleOpenSettingsClick);
+            if (quitGameMainButton != null) quitGameMainButton.onClick.RemoveListener(HandleQuitGameClick);
             if (openSettingsPauseButton != null) openSettingsPauseButton.onClick.RemoveListener(HandleOpenSettingsClick);
             if (closeSettingsButton != null) closeSettingsButton.onClick.RemoveListener(HandleCloseSettingsClick);
             if (resetSettingsButton != null) resetSettingsButton.onClick.RemoveListener(HandleResetSettingsClick);
@@ -1364,6 +1368,7 @@ namespace ARLaserTag.UI
         private void HandleCalibrateArClick() => OnCalibrateArPressed?.Invoke();
         private void HandleSafetyAcceptClick() => OnSafetyAccepted?.Invoke();
         private void HandleMainMenuBackClick() => OnMainMenuBackPressed?.Invoke();
+        private void HandleQuitGameClick() => OnQuitGameRequested?.Invoke();
         private void HandleLobbyBackClick() => OnLobbyBackPressed?.Invoke();
         private void HandleOpenMultiplayerLobbyClick() => OnOpenMultiplayerLobbyRequested?.Invoke();
         private void HandleResumeClick() => OnResumePressed?.Invoke();
