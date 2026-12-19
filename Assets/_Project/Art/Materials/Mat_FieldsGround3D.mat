@@ -1,0 +1,63 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Mat_FieldsGround3D
+  m_Shader: {fileID: 4800000, guid: 4834f9e7bec8e614bb53c620055a9234, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _DirtRoadMap:
+        m_Texture: {fileID: 2800000, guid: dbfdc5426918b1442a0019c955baff4e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DirtRoadNormal:
+        m_Texture: {fileID: 2800000, guid: e9255ef6ebefca64bbda6270257a5967, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GrassMap:
+        m_Texture: {fileID: 2800000, guid: 7003c0e3b9f6c054b858044b143a6c0c, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GrassNormal:
+        m_Texture: {fileID: 2800000, guid: 2d02955c7643f3e45be3559c2eeccc9d, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _WheatGroundMap:
+        m_Texture: {fileID: 2800000, guid: cee06c10b99c31d469a113c69d3cdd92, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _WheatGroundNormal:
+        m_Texture: {fileID: 2800000, guid: dea15fc62468f514684990fe89b1c639, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _DetailScale: 3.2
+    - _FogDensity: 0.0068
+    - _TileScale: 30
+    m_Colors:
+    - _AmbientGround: {r: 0.23999995, g: 0.22999996, b: 0.13999996, a: 1}
+    - _AmbientSky: {r: 0.45999992, g: 0.62, b: 0.8, a: 1}
+    - _FogColor: {r: 0.72, g: 0.82, b: 0.9, a: 1}
+    - _SunColor: {r: 1, g: 0.96, b: 0.85, a: 1}
+    - _SunDir: {r: 0.45, g: 0.54, b: 0.71, a: 0}
+    - _WheatTint: {r: 1.18, g: 0.96, b: 0.53999996, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

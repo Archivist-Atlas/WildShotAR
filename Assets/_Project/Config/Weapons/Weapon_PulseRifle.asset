@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 55258ffa1514c0a4496bc59acd74ccc1, type: 3}
+  m_Name: Weapon_PulseRifle
+  m_EditorClassIdentifier: Assembly-CSharp::ARLaserTag.Weapons.WeaponConfigSO
+  weaponId: uzi_smg_9mm
+  displayName: UZI 9mm
+  isBreakActionShotgun: 0
+  supportsFireModeSwitch: 1
+  defaultAutomatic: 1
+  magazineSize: 32
+  pelletCount: 1
+  shotsPerSecond: 11
+  reloadDurationSeconds: 1.45
+  damagePerShot: 26
+  maxRangeMeters: 60
+  recoilKickback: 0.024
+  recoilPitchDegrees: 4.2
+  recoilRecoverySpeed: 20
+  slideBlowbackDistance: 0.022
+  muzzleFlashDuration: 0.04
+  swayPositionAmount: 0.011
+  swaySmoothSpeed: 9
+  beamColor: {r: 1, g: 0.84, b: 0.36, a: 1}
+  beamWidth: 0.007
+  beamDuration: 0.038
+  fireClip: {fileID: 8300000, guid: abe565077bb3c2146b8b59eeeb744c08, type: 3}
+  dryFireClip: {fileID: 8300000, guid: 4ff67f1cce18f8544ba1c9f2c407953f, type: 3}
+  reloadStartClip: {fileID: 8300000, guid: 91f137083ec18234fac29a85ffbf77f7, type: 3}
+  reloadMagInClip: {fileID: 8300000, guid: 4fb8527642420144295c02c522120cde, type: 3}
+  reloadCompleteClip: {fileID: 8300000, guid: 4829c90cff6cc8c4bb7d6c51c60f0ae9, type: 3}
+  audioVolume: 0.9
+  pitchVariance: 0.06
+  basePitch: 1

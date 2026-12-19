@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 55258ffa1514c0a4496bc59acd74ccc1, type: 3}
+  m_Name: Weapon_AK47
+  m_EditorClassIdentifier: Assembly-CSharp::ARLaserTag.Weapons.WeaponConfigSO
+  weaponId: ak47_rifle_762
+  displayName: AK-47
+  isBreakActionShotgun: 0
+  supportsFireModeSwitch: 1
+  defaultAutomatic: 1
+  magazineSize: 30
+  pelletCount: 1
+  shotsPerSecond: 8.2
+  reloadDurationSeconds: 1.7
+  damagePerShot: 48
+  maxRangeMeters: 85
+  recoilKickback: 0.044
+  recoilPitchDegrees: 7.2
+  recoilRecoverySpeed: 15
+  slideBlowbackDistance: 0.036
+  muzzleFlashDuration: 0.052
+  swayPositionAmount: 0.01
+  swaySmoothSpeed: 8
+  beamColor: {r: 1, g: 0.56, b: 0.14, a: 1}
+  beamWidth: 0.009
+  beamDuration: 0.048
+  fireClip: {fileID: 8300000, guid: 21b35d45fac508541b9bec6914747fde, type: 3}
+  dryFireClip: {fileID: 8300000, guid: 4ff67f1cce18f8544ba1c9f2c407953f, type: 3}
+  reloadStartClip: {fileID: 8300000, guid: 91f137083ec18234fac29a85ffbf77f7, type: 3}
+  reloadMagInClip: {fileID: 8300000, guid: 4fb8527642420144295c02c522120cde, type: 3}
+  reloadCompleteClip: {fileID: 8300000, guid: 4829c90cff6cc8c4bb7d6c51c60f0ae9, type: 3}
+  audioVolume: 0.98
+  pitchVariance: 0.05
+  basePitch: 1
