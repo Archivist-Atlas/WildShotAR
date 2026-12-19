@@ -87,21 +87,22 @@ namespace ARLaserTag.DuckHunt
 
         private float _aimYaw;
         private float _aimPitch;
-        private bool _hasAttitudeBaseYaw;
-        private float _attitudeBaseYawDeg;
         private float _touchExtraPitchDeg;
         private int _dragFingerId = -1;
         private Vector2 _lastTouchPos;
         private bool _lookControlEnabled = true;
 
-        // Silent ARCore 6DoF physical walking state (360° modes only — camera video stays hidden!)
+        // Unified delta-tracking state (prevents ARCore <-> AttitudeSensor teleports, SLAM jumps & zenith gimbal snaps)
         private InputAction _arPosAction;
         private InputAction _arRotAction;
-        private bool _hasArWalkOrigin;
-        private Vector3 _arWalkOrigin;
-        private float _arBaseYawDeg;
+        private bool _hasPrevArPose;
+        private Vector3 _prevArPos;
+        private Quaternion _prevArRot;
+        private float _arWalkYawOffsetDeg;
+        private Vector2 _walkTargetXZ;
         private Vector2 _smoothedWalkXZ;
-        private float _touchExtraYawDeg;
+        private bool _hasPrevAttitude;
+        private Quaternion _prevAttitudeRot;
 
         public void SetLookControlEnabled(bool enabled)
         {
@@ -171,10 +172,11 @@ namespace ARLaserTag.DuckHunt
             ActiveEnvironment = env;
             _isFull360Yaw = angleMode == DuckHuntAngleMode.Mode360;
             _dragFingerId = -1;
-            _hasArWalkOrigin = false;
-            _hasAttitudeBaseYaw = false;
+            _hasPrevArPose = false;
+            _hasPrevAttitude = false;
+            _arWalkYawOffsetDeg = 0f;
+            _walkTargetXZ = Vector2.zero;
             _smoothedWalkXZ = Vector2.zero;
-            _touchExtraYawDeg = 0f;
             _touchExtraPitchDeg = 0f;
 
             if (env == DuckHuntEnvironment.ARCamera)
@@ -220,10 +222,11 @@ namespace ARLaserTag.DuckHunt
         {
             // Recenter ONLY horizontal yaw anchor — keep real-world pitch locked to gravity / AttitudeSensor!
             _aimYaw = 0f;
-            _hasAttitudeBaseYaw = false;
-            _hasArWalkOrigin = false;
+            _hasPrevArPose = false;
+            _hasPrevAttitude = false;
+            _arWalkYawOffsetDeg = 0f;
+            _walkTargetXZ = Vector2.zero;
             _smoothedWalkXZ = Vector2.zero;
-            _touchExtraYawDeg = 0f;
             _touchExtraPitchDeg = 0f;
 
             if (TryReadCurrentRealWorldPitch(out float livePitch))
@@ -246,9 +249,23 @@ namespace ARLaserTag.DuckHunt
             }
 
             // Do not move camera when game is paused (Time.timeScale == 0 or pause menu active) or during defeat cinematic
-            if (Time.timeScale > 0.01f && _lookControlEnabled)
+            if (Time.timeScale <= 0.01f || !_lookControlEnabled)
             {
+                // Clear previous pose anchors so unpausing never applies accumulated deltas as a sudden jump.
+                _hasPrevArPose = false;
+                _hasPrevAttitude = false;
+            }
+            else
+            {
+                float dt = Mathf.Max(Time.deltaTime, 0.001f);
+                float maxPlausibleRotDeg = Mathf.Max(22f, dt * 500f);
+                float maxPlausiblePosStep = Mathf.Max(0.25f, dt * 6.0f);
+
+                // Always keep previous AttitudeSensor sample fresh for seamless ARCore <-> AttitudeSensor handoff.
+                bool hasAttitude = TryReadAbsoluteAttitude(out Quaternion worldAttitudeRot);
+                bool hasGravity = TryReadGravityPitch(out float gravPitchDeg);
                 bool usingSilent6DoF = false;
+
                 if (_isFull360Yaw && arManager != null && arManager.IsTracking && _arPosAction != null && _arRotAction != null)
                 {
                     Vector3 rawPos = _arPosAction.ReadValue<Vector3>();
@@ -257,82 +274,115 @@ namespace ARLaserTag.DuckHunt
                     if (qLenSq > 0.01f)
                     {
                         usingSilent6DoF = true;
-                        // Keep camera video strictly hidden while ARCore tracks 6DoF in background
+                        rawRot = rawRot.normalized;
+
+                        // Keep camera video strictly hidden while ARCore tracks 6DoF in background.
                         if (_arCamBg != null && _arCamBg.enabled) _arCamBg.enabled = false;
                         if (_trackedPoseDriver != null && _trackedPoseDriver.enabled) _trackedPoseDriver.enabled = false;
 
-                        if (!_hasArWalkOrigin)
+                        Vector3 rawFwd = rawRot * Vector3.forward;
+                        Vector3 rawHoriz = Vector3.ProjectOnPlane(rawFwd, Vector3.up);
+
+                        if (!_hasPrevArPose)
                         {
-                            _hasArWalkOrigin = true;
-                            _arWalkOrigin = rawPos;
-                            _arBaseYawDeg = ExtractSafeHorizontalYawDeg(rawRot);
+                            // First frame or post-tracking-loss recovery: re-anchor WITHOUT changing _aimYaw or _walkTargetXZ!
+                            _hasPrevArPose = true;
+                            _prevArPos = rawPos;
+                            _prevArRot = rawRot;
+                            if (rawHoriz.sqrMagnitude >= 0.04f)
+                            {
+                                float arYawNow = Mathf.Atan2(rawHoriz.x, rawHoriz.z) * Mathf.Rad2Deg;
+                                _arWalkYawOffsetDeg = Mathf.DeltaAngle(arYawNow, _aimYaw);
+                            }
+                        }
+                        else
+                        {
+                            float posStep = (rawPos - _prevArPos).magnitude;
+                            bool rotOk = TryComputeSafeWorldYawDelta(_prevArRot, rawRot, maxPlausibleRotDeg, out float arYawStep);
+                            if (rotOk && posStep <= maxPlausiblePosStep)
+                            {
+                                _aimYaw += arYawStep;
+
+                                Vector3 worldStep = Quaternion.Euler(0f, _arWalkYawOffsetDeg, 0f) * (rawPos - _prevArPos);
+                                _walkTargetXZ = Vector2.ClampMagnitude(_walkTargetXZ + new Vector2(worldStep.x, worldStep.z), walkableRadiusMeters);
+
+                                float targetPitch = Mathf.Asin(Mathf.Clamp(rawFwd.y, -1f, 1f)) * Mathf.Rad2Deg + _touchExtraPitchDeg;
+                                _aimPitch = Mathf.Abs(targetPitch - _aimPitch) <= 12f
+                                    ? targetPitch
+                                    : Mathf.Lerp(_aimPitch, targetPitch, Mathf.Clamp01(dt * 14f));
+                            }
+
+                            _prevArPos = rawPos;
+                            _prevArRot = rawRot;
+                            if (rawHoriz.sqrMagnitude >= 0.04f)
+                            {
+                                float arYawNow = Mathf.Atan2(rawHoriz.x, rawHoriz.z) * Mathf.Rad2Deg;
+                                _arWalkYawOffsetDeg = Mathf.DeltaAngle(arYawNow, _aimYaw);
+                            }
                         }
 
-                        // Map real physical walking inside a smooth ~50 m² circle (radius 4.0 m)
-                        Vector3 rawDelta = rawPos - _arWalkOrigin;
-                        Vector3 alignedDelta = Quaternion.Euler(0f, -_arBaseYawDeg, 0f) * rawDelta;
-                        Vector2 targetXZ = Vector2.ClampMagnitude(new Vector2(alignedDelta.x, alignedDelta.z), walkableRadiusMeters);
-                        _smoothedWalkXZ = Vector2.Lerp(_smoothedWalkXZ, targetXZ, Mathf.Clamp01(Time.deltaTime * 14f));
-
-                        UpdateTouchDragAiming(use6DoFExtraYaw: true, useAbsolutePitch: false);
-
-                        float eyeY = ActiveEnvironment == DuckHuntEnvironment.Lake
-                            ? RealisticLakeBuilder.PlayerEyeHeightY
-                            : SampleGroundHeight(_smoothedWalkXZ.x, _smoothedWalkXZ.y) + 1.65f;
-                        _mainCam.transform.position = new Vector3(_smoothedWalkXZ.x, eyeY, _smoothedWalkXZ.y);
-                        _mainCam.transform.rotation = Quaternion.Euler(0f, -_arBaseYawDeg + _touchExtraYawDeg, 0f) * rawRot;
+                        UpdateTouchDragAiming(useAbsolutePitch: true);
                     }
                 }
 
                 if (!usingSilent6DoF)
                 {
-                    bool hasAttitude = TryReadAbsoluteAttitude(out Quaternion worldAttitudeRot);
-                    bool hasGravity = TryReadGravityPitch(out float gravPitchDeg);
-                    bool useAbsolutePitch = hasAttitude || hasGravity;
+                    // Re-anchor cleanly whenever ARCore resumes tracking, and hold current _walkTargetXZ (never teleport to 0,0!).
+                    _hasPrevArPose = false;
 
-                    UpdateTouchDragAiming(use6DoFExtraYaw: hasAttitude, useAbsolutePitch: useAbsolutePitch);
+                    bool useAbsolutePitch = hasAttitude || hasGravity;
+                    UpdateTouchDragAiming(useAbsolutePitch: useAbsolutePitch);
 
                     if (hasAttitude)
                     {
-                        Vector3 worldFwd = worldAttitudeRot * Vector3.forward;
-                        float realPitchDeg = Mathf.Asin(Mathf.Clamp(worldFwd.y, -1f, 1f)) * Mathf.Rad2Deg;
-                        float worldYawDeg = ExtractSafeHorizontalYawDeg(worldAttitudeRot);
-
-                        if (!_hasAttitudeBaseYaw)
+                        if (_hasPrevAttitude && TryComputeSafeWorldYawDelta(_prevAttitudeRot, worldAttitudeRot, maxPlausibleRotDeg, out float attYawStep))
                         {
-                            _hasAttitudeBaseYaw = true;
-                            _attitudeBaseYawDeg = worldYawDeg;
+                            float yawSensMult = _isFull360Yaw ? 1.0f : Mathf.Clamp(gyroSensitivity / 1.25f, 0.55f, 1.85f);
+                            _aimYaw += attYawStep * yawSensMult;
                         }
 
-                        float relYaw = Mathf.DeltaAngle(_attitudeBaseYawDeg, worldYawDeg);
-                        float yawSensMult = _isFull360Yaw ? 1.0f : Mathf.Clamp(gyroSensitivity / 1.25f, 0.55f, 1.85f);
-                        _aimYaw = relYaw * yawSensMult + _touchExtraYawDeg;
-                        _aimPitch = realPitchDeg + _touchExtraPitchDeg;
+                        Vector3 worldFwd = worldAttitudeRot * Vector3.forward;
+                        float targetPitch = Mathf.Asin(Mathf.Clamp(worldFwd.y, -1f, 1f)) * Mathf.Rad2Deg + _touchExtraPitchDeg;
+                        _aimPitch = Mathf.Abs(targetPitch - _aimPitch) <= 12f
+                            ? targetPitch
+                            : Mathf.Lerp(_aimPitch, targetPitch, Mathf.Clamp01(dt * 14f));
                     }
                     else
                     {
                         UpdateGyroAiming(updatePitch: !hasGravity);
                         if (hasGravity)
                         {
-                            _aimPitch = Mathf.Lerp(_aimPitch, gravPitchDeg + _touchExtraPitchDeg, Mathf.Clamp01(Time.deltaTime * 16f));
+                            _aimPitch = Mathf.Lerp(_aimPitch, gravPitchDeg + _touchExtraPitchDeg, Mathf.Clamp01(dt * 16f));
                         }
                     }
-
-                    if (!_isFull360Yaw)
-                    {
-                        _aimYaw = Mathf.Clamp(_aimYaw, -_activeMaxYaw, _activeMaxYaw);
-                    }
-                    else
-                    {
-                        // Seamless full 360° rotation!
-                        _aimYaw = Mathf.Repeat(_aimYaw + 180f, 360f) - 180f;
-                    }
-                    _aimPitch = Mathf.Clamp(_aimPitch, _activeMinPitch, _activeMaxPitch);
-
-                    float eyeY = ComputeActiveCameraEyeY(ActiveEnvironment);
-                    _mainCam.transform.position = new Vector3(0f, eyeY, 0f);
-                    _mainCam.transform.rotation = Quaternion.Euler(-_aimPitch, _aimYaw, 0f);
                 }
+
+                // Keep previous AttitudeSensor state updated continuously regardless of active tracking source.
+                if (hasAttitude)
+                {
+                    _hasPrevAttitude = true;
+                    _prevAttitudeRot = worldAttitudeRot;
+                }
+                else
+                {
+                    _hasPrevAttitude = false;
+                }
+
+                // Single unified camera transform application (continuous yaw, pitch & walked XZ).
+                if (!_isFull360Yaw)
+                {
+                    _aimYaw = Mathf.Clamp(_aimYaw, -_activeMaxYaw, _activeMaxYaw);
+                }
+                else
+                {
+                    _aimYaw = Mathf.Repeat(_aimYaw + 180f, 360f) - 180f;
+                }
+                _aimPitch = Mathf.Clamp(_aimPitch, _activeMinPitch, _activeMaxPitch);
+
+                _smoothedWalkXZ = Vector2.Lerp(_smoothedWalkXZ, _walkTargetXZ, Mathf.Clamp01(dt * 14f));
+                float eyeY = ComputeActiveCameraEyeY(ActiveEnvironment, _smoothedWalkXZ.x, _smoothedWalkXZ.y);
+                _mainCam.transform.position = new Vector3(_smoothedWalkXZ.x, eyeY, _smoothedWalkXZ.y);
+                _mainCam.transform.rotation = Quaternion.Euler(-_aimPitch, _aimYaw, 0f);
 
                 if (_skyDomeTransform != null)
                 {
@@ -403,7 +453,7 @@ namespace ARLaserTag.DuckHunt
             }
         }
 
-        private void UpdateTouchDragAiming(bool use6DoFExtraYaw, bool useAbsolutePitch)
+        private void UpdateTouchDragAiming(bool useAbsolutePitch)
         {
             var touches = Touch.activeTouches;
             bool trackedStillActive = false;
@@ -429,20 +479,13 @@ namespace ARLaserTag.DuckHunt
                     {
                         Vector2 delta = t.screenPosition - _lastTouchPos;
                         _lastTouchPos = t.screenPosition;
-                        if (use6DoFExtraYaw)
-                        {
-                            _touchExtraYawDeg += delta.x * touchDragSensitivity;
-                        }
-                        else
-                        {
-                            _aimYaw += delta.x * touchDragSensitivity;
-                        }
+                        _aimYaw += delta.x * touchDragSensitivity;
 
                         if (useAbsolutePitch)
                         {
                             _touchExtraPitchDeg += delta.y * touchDragSensitivity;
                         }
-                        else if (!use6DoFExtraYaw)
+                        else
                         {
                             _aimPitch += delta.y * touchDragSensitivity;
                         }
@@ -523,12 +566,12 @@ namespace ARLaserTag.DuckHunt
             };
         }
 
-        private static float ComputeActiveCameraEyeY(DuckHuntEnvironment env)
+        private static float ComputeActiveCameraEyeY(DuckHuntEnvironment env, float x = 0f, float z = 0f)
         {
             return env switch
             {
-                DuckHuntEnvironment.Forest => RealisticForestBuilder.SampleTerrainHeight(0f, 0f) + 1.65f,
-                DuckHuntEnvironment.Fields => RealisticFieldsBuilder.SampleTerrainHeight(0f, 0f) + 1.65f,
+                DuckHuntEnvironment.Forest => RealisticForestBuilder.SampleTerrainHeight(x, z) + 1.65f,
+                DuckHuntEnvironment.Fields => RealisticFieldsBuilder.SampleTerrainHeight(x, z) + 1.65f,
                 DuckHuntEnvironment.Lake => RealisticLakeBuilder.PlayerEyeHeightY,
                 DuckHuntEnvironment.ApocalypticCity => 1.65f,
                 DuckHuntEnvironment.ShootingRange => 1.60f,
@@ -1071,17 +1114,34 @@ namespace ARLaserTag.DuckHunt
             return TryReadGravityPitch(out pitchDeg);
         }
 
-        private static float ExtractSafeHorizontalYawDeg(Quaternion worldRot)
+        private static bool TryComputeSafeWorldYawDelta(Quaternion prevRot, Quaternion currRot, float maxPlausibleAngleDeg, out float yawDeltaDeg)
         {
-            Vector3 fwd = worldRot * Vector3.forward;
-            Vector3 horiz = Vector3.ProjectOnPlane(fwd, Vector3.up);
-            if (horiz.sqrMagnitude < 0.04f)
+            yawDeltaDeg = 0f;
+            Quaternion dq = currRot * Quaternion.Inverse(prevRot);
+            float lenSq = dq.x * dq.x + dq.y * dq.y + dq.z * dq.z + dq.w * dq.w;
+            if (lenSq < 0.0001f) return false;
+            dq = dq.normalized;
+            if (dq.w < 0f)
             {
-                // Phone is aimed almost straight at the floor or sky — fall back to screen-up axis so yaw never flips 180°!
-                Vector3 screenUp = worldRot * Vector3.up;
-                horiz = Vector3.ProjectOnPlane(fwd.y < 0f ? screenUp : -screenUp, Vector3.up);
+                dq = new Quaternion(-dq.x, -dq.y, -dq.z, -dq.w);
             }
-            return horiz.sqrMagnitude > 0.0001f ? Mathf.Atan2(horiz.x, horiz.z) * Mathf.Rad2Deg : 0f;
+
+            dq.ToAngleAxis(out float angleDeg, out Vector3 axis);
+            if (float.IsNaN(angleDeg) || float.IsInfinity(angleDeg)) return false;
+            if (angleDeg > 180f) angleDeg -= 360f;
+            if (Mathf.Abs(angleDeg) > maxPlausibleAngleDeg)
+            {
+                // Reject sudden ARCore relocalization jumps, magnetometer recalibration snaps, or screen-orientation flips!
+                return false;
+            }
+
+            if (Mathf.Abs(angleDeg) < 0.001f || float.IsNaN(axis.y) || float.IsInfinity(axis.y))
+            {
+                return true;
+            }
+
+            yawDeltaDeg = axis.y * angleDeg;
+            return true;
         }
 
         private void CacheSwayBaseRotations()
