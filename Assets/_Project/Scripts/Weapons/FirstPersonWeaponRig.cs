@@ -238,6 +238,20 @@ namespace ARLaserTag.Weapons
 
         private Material _brassCasingMat;
         private Material _akCopperCasingMat;
+        private readonly System.Collections.Generic.List<ShellCasingMotion> _casingPool = new System.Collections.Generic.List<ShellCasingMotion>(16);
+        private int _nextCasingIdx;
+        private const int CasingPoolSize = 16;
+
+        private void OnDestroy()
+        {
+            if (_brassCasingMat != null) Destroy(_brassCasingMat);
+            if (_akCopperCasingMat != null) Destroy(_akCopperCasingMat);
+            for (int i = 0; i < _casingPool.Count; i++)
+            {
+                if (_casingPool[i] != null) Destroy(_casingPool[i].gameObject);
+            }
+            _casingPool.Clear();
+        }
 
         private void SpawnEjectedShellCasing()
         {
@@ -257,6 +271,24 @@ namespace ARLaserTag.Weapons
                 if (_akCopperCasingMat.HasProperty("_Smoothness")) _akCopperCasingMat.SetFloat("_Smoothness", 0.78f);
             }
 
+            if (_casingPool.Count == 0)
+            {
+                for (int i = 0; i < CasingPoolSize; i++)
+                {
+                    GameObject pooled = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    pooled.name = $"PooledShellCasing_{i}";
+                    Destroy(pooled.GetComponent<Collider>());
+                    MeshRenderer pmr = pooled.GetComponent<MeshRenderer>();
+                    if (pmr != null)
+                    {
+                        pmr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                        pmr.receiveShadows = false;
+                    }
+                    pooled.SetActive(false);
+                    _casingPool.Add(pooled.AddComponent<ShellCasingMotion>());
+                }
+            }
+
             Vector3 localPortOffset = _modelKind switch
             {
                 ActiveModelKind.Uzi => new Vector3(0.032f, 0.024f, 0.045f),
@@ -268,9 +300,11 @@ namespace ARLaserTag.Weapons
                 ? new Vector3(0.011f, 0.022f, 0.011f)
                 : new Vector3(0.010f, 0.014f, 0.010f);
 
-            GameObject casing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            casing.name = "EjectedShellCasing";
-            Destroy(casing.GetComponent<Collider>());
+            ShellCasingMotion motion = _casingPool[_nextCasingIdx % _casingPool.Count];
+            _nextCasingIdx = (_nextCasingIdx + 1) % _casingPool.Count;
+            if (motion == null) return;
+
+            GameObject casing = motion.gameObject;
             casing.transform.position = weaponPivot.TransformPoint(localPortOffset);
             casing.transform.rotation = weaponPivot.rotation * Quaternion.Euler(0f, 0f, 90f);
             casing.transform.localScale = casingScale;
@@ -279,8 +313,6 @@ namespace ARLaserTag.Weapons
             if (mr != null)
             {
                 mr.sharedMaterial = _modelKind == ActiveModelKind.AK47 ? _akCopperCasingMat : _brassCasingMat;
-                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                mr.receiveShadows = false;
             }
 
             // Launch cleanly out to the right-up-back of the weapon with lively spin!
@@ -294,7 +326,8 @@ namespace ARLaserTag.Weapons
             Vector3 vel = right * sideSpeed + up * upSpeed - fwd * backSpeed;
             Vector3 spin = new Vector3(Random.Range(420f, 880f), Random.Range(-520f, 520f), Random.Range(420f, 920f));
 
-            casing.AddComponent<ShellCasingMotion>().Init(vel, spin, 1.05f);
+            casing.SetActive(true);
+            motion.Init(vel, spin, 1.05f);
         }
 
         public void TriggerDryFireFeedback()
@@ -773,7 +806,7 @@ namespace ARLaserTag.Weapons
             _life -= dt;
             if (_life <= 0f)
             {
-                Destroy(gameObject);
+                gameObject.SetActive(false);
             }
         }
     }

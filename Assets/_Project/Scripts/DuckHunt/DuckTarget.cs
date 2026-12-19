@@ -426,16 +426,31 @@ namespace ARLaserTag.DuckHunt
             ParticleSystemRenderer psr = ps.GetComponent<ParticleSystemRenderer>();
             if (psr != null)
             {
-                Shader sh = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
-                Material m = new Material(sh);
-                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", featherColor);
-                else if (m.HasProperty("_Color")) m.SetColor("_Color", featherColor);
-                psr.sharedMaterial = m;
+                psr.sharedMaterial = GetSharedFeatherMaterial(featherColor);
                 psr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
 
             ps.Emit(24);
             Destroy(psGo, 1.6f);
+        }
+
+        private static readonly System.Collections.Generic.Dictionary<Color32, Material> SharedFeatherMaterials
+            = new System.Collections.Generic.Dictionary<Color32, Material>(8);
+
+        private static Material GetSharedFeatherMaterial(Color color)
+        {
+            Color32 key = color;
+            if (SharedFeatherMaterials.TryGetValue(key, out Material cached) && cached != null)
+            {
+                return cached;
+            }
+
+            Shader sh = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+            Material m = new Material(sh);
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", color);
+            else if (m.HasProperty("_Color")) m.SetColor("_Color", color);
+            SharedFeatherMaterials[key] = m;
+            return m;
         }
 
         private void SpawnFloatingScorePopup(Vector3 pos, int points, int combo, bool hasTimeBonus, string customLabel = null)

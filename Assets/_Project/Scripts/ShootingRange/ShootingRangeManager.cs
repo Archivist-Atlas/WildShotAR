@@ -134,15 +134,7 @@ namespace ARLaserTag.ShootingRange
                     if (dist < 38f && elapsed < 0.45f)
                     {
                         Ray tapRay = cam.ScreenPointToRay(t.screenPosition);
-                        int layerMask = 1 << CounterTapLayer;
-                        if (Physics.Raycast(tapRay, out RaycastHit hit, 6.0f, layerMask))
-                        {
-                            CounterWeaponSlot slot = hit.collider.GetComponentInParent<CounterWeaponSlot>();
-                            if (slot != null && slot.Tier != CurrentWeaponTier)
-                            {
-                                SelectWeapon(slot.Tier);
-                            }
-                        }
+                        TryInteractWithCounterOrControls(tapRay);
                     }
                 }
                 else if (t.touchId == _tapFingerId && t.phase == UnityEngine.InputSystem.TouchPhase.Canceled)
@@ -408,6 +400,66 @@ namespace ARLaserTag.ShootingRange
                 slot.BorderRenderer = border.GetComponent<Renderer>();
                 _counterSlots.Add(slot);
             }
+
+            // Compact 3D control buttons along the front counter lip (clickable by tap OR VR Cardboard magnet!)
+            string[] ctrlLabels = { "PRÈS", "5M", "10M", "25M", "50M", "RESET" };
+            float[] ctrlDists = { ShootingRangeBuilder.CloseInspectDistanceMeters, 5f, 10f, 25f, 50f, -1f };
+            float[] ctrlXs = { -1.25f, -0.75f, -0.25f, 0.25f, 0.75f, 1.25f };
+            for (int i = 0; i < ctrlLabels.Length; i++)
+            {
+                bool isReset = ctrlDists[i] < 0f;
+                GameObject btnGo = new GameObject($"RangeCtrl_{ctrlLabels[i]}");
+                btnGo.layer = CounterTapLayer;
+                btnGo.transform.SetParent(_counterRackRoot.transform, false);
+                btnGo.transform.localPosition = new Vector3(ctrlXs[i], ShootingRangeBuilder.CounterTopY + 0.03f, 0.62f);
+
+                Material btnMat = new Material(unlit);
+                Color bc = isReset ? new Color(0.76f, 0.20f, 0.18f, 1f) : new Color(0.14f, 0.44f, 0.72f, 1f);
+                if (btnMat.HasProperty("_BaseColor")) btnMat.SetColor("_BaseColor", bc);
+                else btnMat.color = bc;
+                CreateNoCol(PrimitiveType.Cube, "Cap", btnGo.transform, Vector3.zero, new Vector3(0.36f, 0.045f, 0.12f), btnMat);
+
+                GameObject lblGo = new GameObject("Lbl");
+                lblGo.transform.SetParent(btnGo.transform, false);
+                lblGo.transform.localPosition = new Vector3(0f, 0.03f, -0.01f);
+                lblGo.transform.localRotation = Quaternion.Euler(65f, 0f, 0f);
+                TextMeshPro tmp = lblGo.AddComponent<TextMeshPro>();
+                tmp.text = ctrlLabels[i];
+                tmp.fontSize = 0.85f;
+                tmp.fontStyle = FontStyles.Bold;
+                tmp.alignment = TextAlignmentOptions.Center;
+                tmp.color = Color.white;
+
+                BoxCollider bcCol = btnGo.AddComponent<BoxCollider>();
+                bcCol.size = new Vector3(0.40f, 0.16f, 0.24f);
+                CounterControlButton ctrl = btnGo.AddComponent<CounterControlButton>();
+                ctrl.DistanceMeters = ctrlDists[i];
+                ctrl.IsReset = isReset;
+            }
+        }
+
+        public bool TryInteractWithCounterOrControls(Ray ray)
+        {
+            if (!IsRunning) return false;
+            int layerMask = 1 << CounterTapLayer;
+            if (!Physics.Raycast(ray, out RaycastHit hit, 6.0f, layerMask)) return false;
+
+            CounterWeaponSlot slot = hit.collider.GetComponentInParent<CounterWeaponSlot>();
+            if (slot != null && slot.Tier != CurrentWeaponTier)
+            {
+                SelectWeapon(slot.Tier);
+                return true;
+            }
+
+            CounterControlButton ctrl = hit.collider.GetComponentInParent<CounterControlButton>();
+            if (ctrl != null)
+            {
+                if (ctrl.IsReset) ClearTargetHoles();
+                else SetDistanceMeters(ctrl.DistanceMeters);
+                return true;
+            }
+
+            return false;
         }
 
         private void RefreshCounterSlotHighlights()
@@ -635,5 +687,11 @@ namespace ARLaserTag.ShootingRange
             _motorSlideClip = AudioClip.Create("RangeRailWhirr", n3, 1, sr, false);
             _motorSlideClip.SetData(d3, 0);
         }
+    }
+
+    internal class CounterControlButton : MonoBehaviour
+    {
+        public float DistanceMeters;
+        public bool IsReset;
     }
 }

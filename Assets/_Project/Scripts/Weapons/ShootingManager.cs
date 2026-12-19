@@ -7,7 +7,6 @@ using ARLaserTag.DuckHunt;
 using ARLaserTag.Player;
 using ARLaserTag.ShootingRange;
 using ARLaserTag.Vision;
-using ARLaserTag.ZombieDefense;
 using UnityEngine;
 
 namespace ARLaserTag.Weapons
@@ -46,7 +45,6 @@ namespace ARLaserTag.Weapons
         [SerializeField] private PlayerDetectionManager detectionManager;
         [SerializeField] private DuckHuntManager duckHuntManager;
         [SerializeField] private BallTrapManager ballTrapManager;
-        [SerializeField] private ZombieDefenseManager zombieDefenseManager;
         [SerializeField] private ShootingRangeManager shootingRangeManager;
 
         [Header("Aim Settings")]
@@ -67,7 +65,6 @@ namespace ARLaserTag.Weapons
             if (detectionManager == null) detectionManager = FindAnyObjectByType<PlayerDetectionManager>();
             if (duckHuntManager == null) duckHuntManager = FindAnyObjectByType<DuckHuntManager>();
             if (ballTrapManager == null) ballTrapManager = FindAnyObjectByType<BallTrapManager>();
-            if (zombieDefenseManager == null) zombieDefenseManager = FindAnyObjectByType<ZombieDefenseManager>();
             if (shootingRangeManager == null) shootingRangeManager = FindAnyObjectByType<ShootingRangeManager>();
         }
 
@@ -89,6 +86,21 @@ namespace ARLaserTag.Weapons
 
         private void Update()
         {
+            if (Time.timeScale <= 0.01f)
+            {
+                return;
+            }
+
+            bool anyModeActive =
+                (duckHuntManager != null && duckHuntManager.IsRunning) ||
+                (ballTrapManager != null && ballTrapManager.IsRunning) ||
+                (shootingRangeManager != null && shootingRangeManager.IsRunning) ||
+                (arManager != null && arManager.IsTracking);
+            if (!anyModeActive)
+            {
+                return;
+            }
+
             Camera cam = arManager != null ? arManager.ARCamera : Camera.main;
             if (cam == null)
             {
@@ -120,14 +132,6 @@ namespace ARLaserTag.Weapons
             if (ballTrapManager != null && ballTrapManager.IsRunning)
             {
                 ballTrapManager.HandlePlayerShot(aimRay);
-                return;
-            }
-
-            // Tower Defense Zombie Invasion mode
-            if (zombieDefenseManager != null && zombieDefenseManager.IsRunning)
-            {
-                int dmg = weaponManager != null && weaponManager.ActiveConfig != null ? weaponManager.ActiveConfig.damagePerShot : 20;
-                zombieDefenseManager.HandlePlayerShot(aimRay, dmg);
                 return;
             }
 

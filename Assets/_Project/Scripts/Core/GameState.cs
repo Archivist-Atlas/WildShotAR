@@ -23,7 +23,6 @@ namespace ARLaserTag.Core
     {
         DuckHunt = 0,
         BallTrap = 1,
-        ZombieDefense = 2,
         ShootingRange = 3
     }
 

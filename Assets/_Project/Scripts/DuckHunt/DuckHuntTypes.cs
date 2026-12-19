@@ -14,7 +14,6 @@ namespace ARLaserTag.DuckHunt
         Lake = 1,            // Full 360° 3D World: Étang
         Fields = 2,          // Full 360° 3D World: Champs
         Forest = 3,          // Full 360° 3D World: Forêt
-        ApocalypticCity = 4, // Full 360° 100% FLAT 3D World: Ville Infectée (Zombies 360°)
         ShootingRange = 5    // Full 3D Indoor Tactical Shooting Range (Stand de Tir)
     }
 
@@ -27,7 +26,6 @@ namespace ARLaserTag.DuckHunt
                 DuckHuntEnvironment.Lake => LocalizationManager.Get("env_lake"),
                 DuckHuntEnvironment.Fields => LocalizationManager.Get("env_fields"),
                 DuckHuntEnvironment.Forest => LocalizationManager.Get("env_forest"),
-                DuckHuntEnvironment.ApocalypticCity => LocalizationManager.Get("env_city"),
                 DuckHuntEnvironment.ShootingRange => LocalizationManager.Get("env_range"),
                 _ => LocalizationManager.Get("env_forest")
             };

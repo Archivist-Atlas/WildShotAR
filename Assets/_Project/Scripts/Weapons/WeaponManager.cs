@@ -50,7 +50,7 @@ namespace ARLaserTag.Weapons
         {
             if (weaponRig == null)
             {
-                weaponRig = FindFirstObjectByType<FirstPersonWeaponRig>();
+                weaponRig = FindAnyObjectByType<FirstPersonWeaponRig>();
             }
 
             if (audioController == null)

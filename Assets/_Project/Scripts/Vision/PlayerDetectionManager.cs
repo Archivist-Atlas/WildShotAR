@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using ARLaserTag.AR;
 using ARLaserTag.Player;
@@ -66,6 +67,9 @@ namespace ARLaserTag.Vision
         private NativeArray<byte> _conversionBuffer;
         private bool _hasConversionBuffer;
         private float _nextInferenceTime;
+        private IEnumerator _activeSchedule;
+        private int _schedOutW, _schedOutH, _schedPadX, _schedPadY;
+        private const int LayersPerFrame = 16;
 
         private readonly List<DetectedPerson> _detections = new List<DetectedPerson>(8);
         private readonly List<RawBox> _rawCandidates = new List<RawBox>(32);
@@ -91,10 +95,14 @@ namespace ARLaserTag.Vision
         public void SetDetectionEnabled(bool enabled)
         {
             IsDetectionEnabled = enabled;
-            if (!enabled && _detections.Count > 0)
+            if (!enabled)
             {
-                _detections.Clear();
-                OnDetectionsUpdated?.Invoke(_detections);
+                _activeSchedule = null;
+                if (_detections.Count > 0)
+                {
+                    _detections.Clear();
+                    OnDetectionsUpdated?.Invoke(_detections);
+                }
             }
         }
 
@@ -105,17 +113,54 @@ namespace ARLaserTag.Vision
                 return;
             }
 
+            // Step active sliced YOLOv8n inference across multiple frames so Android stays smooth (no single-frame stall).
+            if (_activeSchedule != null)
+            {
+                try
+                {
+                    bool finished = false;
+                    for (int s = 0; s < LayersPerFrame; s++)
+                    {
+                        if (!_activeSchedule.MoveNext())
+                        {
+                            finished = true;
+                            break;
+                        }
+                    }
+
+                    if (finished)
+                    {
+                        _activeSchedule = null;
+                        FinalizeInferenceOutput(_schedOutW, _schedOutH, _schedPadX, _schedPadY);
+                        MatchDetectionsWithNetworkPlayers();
+                        FramesProcessed++;
+                        LastError = "";
+                        OnDetectionsUpdated?.Invoke(_detections);
+                        _nextInferenceTime = Time.unscaledTime + inferenceIntervalSeconds;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _activeSchedule = null;
+                    LastError = $"{ex.GetType().Name}: {ex.Message}";
+                    Debug.LogWarning($"[PlayerDetectionManager] Sliced inference error: {LastError}");
+                    _nextInferenceTime = Time.unscaledTime + inferenceIntervalSeconds;
+                }
+                return;
+            }
+
             if (Time.unscaledTime < _nextInferenceTime)
             {
                 return;
             }
 
             _nextInferenceTime = Time.unscaledTime + inferenceIntervalSeconds;
-            TryProcessLatestCameraFrame();
+            TryStartNextCameraFrameInference();
         }
 
         private void OnDestroy()
         {
+            _activeSchedule = null;
             _worker?.Dispose();
             _inputTensor?.Dispose();
 
@@ -158,7 +203,7 @@ namespace ARLaserTag.Vision
             }
         }
 
-        private void TryProcessLatestCameraFrame()
+        private void TryStartNextCameraFrameInference()
         {
             ARCameraManager camMgr = arManager.CameraManager;
             if (!camMgr.enabled)
@@ -230,11 +275,11 @@ namespace ARLaserTag.Vision
                 FillLetterboxNchw(_conversionBuffer, outW, outH, inputSize, _inputFloatBuffer, out padX, out padY);
                 _inputTensor.Upload(_inputFloatBuffer);
 
-                RunPersonInference(outW, outH, padX, padY);
-                MatchDetectionsWithNetworkPlayers();
-                FramesProcessed++;
-                LastError = "";
-                OnDetectionsUpdated?.Invoke(_detections);
+                _schedOutW = outW;
+                _schedOutH = outH;
+                _schedPadX = padX;
+                _schedPadY = padY;
+                _activeSchedule = _worker.ScheduleIterable(_inputTensor);
             }
             catch (Exception ex)
             {
@@ -413,12 +458,10 @@ namespace ARLaserTag.Vision
             }
         }
 
-        private void RunPersonInference(int outW, int outH, int padX, int padY)
+        private void FinalizeInferenceOutput(int outW, int outH, int padX, int padY)
         {
             _rawCandidates.Clear();
             _detections.Clear();
-
-            _worker.Schedule(_inputTensor);
 
             Tensor<float> rawOut = _worker.PeekOutput() as Tensor<float>;
             if (rawOut == null)

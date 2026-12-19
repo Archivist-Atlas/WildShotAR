@@ -26,6 +26,12 @@ namespace ARLaserTag.ShootingRange
 
         public static void BuildShootingRange(Transform root, out Transform skyDomeTransform)
         {
+            BuildShootingRange(root, out skyDomeTransform, null);
+        }
+
+        public static void BuildShootingRange(Transform root, out Transform skyDomeTransform, System.Collections.Generic.List<Material> createdMaterials)
+        {
+            _createdMats = createdMaterials;
             skyDomeTransform = null;
             Shader litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             Shader unlitShader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
@@ -37,9 +43,9 @@ namespace ARLaserTag.ShootingRange
             Material steelMat = CreateLitMat(litShader, new Color(0.32f, 0.34f, 0.38f, 1f), 0.80f, 0.56f);
             Material woodMat = CreateLitMat(litShader, new Color(0.44f, 0.28f, 0.15f, 1f), 0.04f, 0.38f);
             Material dividerMat = CreateLitMat(litShader, new Color(0.22f, 0.26f, 0.30f, 1f), 0.12f, 0.26f);
-            Material yellowStripeMat = CreateEmissiveMat(litShader, new Color(0.95f, 0.72f, 0.12f, 1f), new Color(0.35f, 0.26f, 0.03f, 1f));
-            Material whiteLineMat = CreateEmissiveMat(litShader, new Color(0.92f, 0.94f, 0.96f, 1f), new Color(0.22f, 0.22f, 0.22f, 1f));
-            Material redSafetyMat = CreateEmissiveMat(litShader, new Color(0.92f, 0.16f, 0.12f, 1f), new Color(0.38f, 0.05f, 0.04f, 1f));
+            Material yellowStripeMat = CreateUnlitMat(unlitShader, new Color(0.95f, 0.72f, 0.12f, 1f));
+            Material whiteLineMat = CreateUnlitMat(unlitShader, new Color(0.92f, 0.94f, 0.96f, 1f));
+            Material redSafetyMat = CreateUnlitMat(unlitShader, new Color(0.92f, 0.16f, 0.12f, 1f));
             Material sandMat = CreateLitMat(litShader, new Color(0.56f, 0.46f, 0.32f, 1f), 0.0f, 0.10f);
             Material lightTubeMat = CreateUnlitMat(unlitShader, new Color(0.94f, 0.98f, 1.0f, 1f));
             Material oliveMat = CreateLitMat(litShader, new Color(0.24f, 0.30f, 0.19f, 1f), 0.25f, 0.30f);
@@ -254,12 +260,15 @@ namespace ARLaserTag.ShootingRange
             return go;
         }
 
+        private static System.Collections.Generic.List<Material> _createdMats;
+
         private static Material CreateLitMat(Shader shader, Color col, float metallic, float smoothness)
         {
             Material m = new Material(shader) { color = col };
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", col);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metallic);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
+            _createdMats?.Add(m);
             return m;
         }
 
@@ -288,6 +297,7 @@ namespace ARLaserTag.ShootingRange
             Material m = new Material(shader);
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", col);
             else if (m.HasProperty("_Color")) m.SetColor("_Color", col);
+            _createdMats?.Add(m);
             return m;
         }
     }

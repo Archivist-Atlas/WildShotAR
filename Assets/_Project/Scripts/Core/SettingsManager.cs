@@ -15,6 +15,7 @@ namespace ARLaserTag.Core
         private const string KeyGyroSens = "ARFPS_Set_GyroSens";
         private const string KeyTouchSens = "ARFPS_Set_TouchSens";
         private const string KeyHaptics = "ARFPS_Set_Haptics";
+        private const string KeyCardboardVR = "ARFPS_Set_CardboardVR";
 
         [SerializeField] private AmbientAudioManager ambientAudio;
         [SerializeField] private DuckHuntEnvironmentController envController;
@@ -25,6 +26,7 @@ namespace ARLaserTag.Core
         public float GyroSensitivity { get; private set; } = 1.25f;
         public float TouchSensitivity { get; private set; } = 0.14f;
         public bool HapticsEnabled { get; private set; } = true;
+        public bool CardboardVREnabled { get; private set; }
 
         private void Awake()
         {
@@ -71,6 +73,12 @@ namespace ARLaserTag.Core
             PlayerPrefs.SetInt(KeyHaptics, HapticsEnabled ? 1 : 0);
         }
 
+        public void SetCardboardVREnabled(bool enabled)
+        {
+            CardboardVREnabled = enabled;
+            PlayerPrefs.SetInt(KeyCardboardVR, CardboardVREnabled ? 1 : 0);
+        }
+
         public void ResetToDefaults()
         {
             SetMasterVolume(0.92f);
@@ -78,6 +86,7 @@ namespace ARLaserTag.Core
             SetGyroSensitivity(1.25f);
             SetTouchSensitivity(0.14f);
             SetHapticsEnabled(true);
+            SetCardboardVREnabled(false);
             Save();
         }
 
@@ -93,6 +102,7 @@ namespace ARLaserTag.Core
             GyroSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(KeyGyroSens, 1.25f), 0.35f, 2.60f);
             TouchSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(KeyTouchSens, 0.14f), 0.05f, 0.30f);
             HapticsEnabled = PlayerPrefs.GetInt(KeyHaptics, 1) != 0;
+            CardboardVREnabled = PlayerPrefs.GetInt(KeyCardboardVR, 0) != 0;
         }
 
         private void ApplyAll()

@@ -275,12 +275,12 @@ namespace ARLaserTag.AR
         {
             if (arSession == null)
             {
-                arSession = FindFirstObjectByType<ARSession>();
+                arSession = FindAnyObjectByType<ARSession>();
             }
 
             if (xrOrigin == null)
             {
-                xrOrigin = FindFirstObjectByType<XROrigin>();
+                xrOrigin = FindAnyObjectByType<XROrigin>();
             }
 
             if (arCameraManager == null && xrOrigin != null && xrOrigin.Camera != null)

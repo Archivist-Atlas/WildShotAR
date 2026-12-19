@@ -7,7 +7,6 @@ using ARLaserTag.DuckHunt;
 using ARLaserTag.Player;
 using ARLaserTag.ShootingRange;
 using ARLaserTag.Weapons;
-using ARLaserTag.ZombieDefense;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -104,6 +103,11 @@ namespace ARLaserTag.UI
         [SerializeField] private Button hapticsToggleButton;
         [SerializeField] private TMP_Text hapticsToggleText;
         [SerializeField] private Image hapticsToggleImage;
+        [SerializeField] private Button cardboardVrToggleButton;
+        [SerializeField] private TMP_Text cardboardVrToggleText;
+        [SerializeField] private Image cardboardVrToggleImage;
+        [SerializeField] private Button calibrateMagnetButton;
+        [SerializeField] private TMP_Text calibrateMagnetText;
 
         [Header("Lobby Controls")]
         [SerializeField] private Button lobbyBackButton;
@@ -225,6 +229,8 @@ namespace ARLaserTag.UI
         public event Action<float> OnGyroSensitivityChanged;
         public event Action<float> OnTouchSensitivityChanged;
         public event Action OnHapticsTogglePressed;
+        public event Action OnCardboardVRTogglePressed;
+        public event Action OnCalibrateMagnetPressed;
         public event Action OnOpenLanguageMenuPressed;
         public event Action<AppLanguage> OnLanguageOptionTapped;
         public event Action OnConfirmLanguagePressed;
@@ -240,6 +246,7 @@ namespace ARLaserTag.UI
         private Coroutine _hitmarkerRoutine;
         private bool _isAmmoEmpty;
         private Image _reloadButtonImage;
+        private Image[] _crosshairImages;
         private Color _reloadButtonBaseColor = new Color(0.12f, 0.58f, 0.86f, 0.92f);
 
         private void Awake()
@@ -254,6 +261,10 @@ namespace ARLaserTag.UI
             }
 
             BindButtons();
+            if (crosshairTransform != null)
+            {
+                _crosshairImages = crosshairTransform.GetComponentsInChildren<Image>(true);
+            }
             InitializeHUD();
         }
 
@@ -524,12 +535,6 @@ namespace ARLaserTag.UI
                 fields = BallTrapManager.GetSavedHighScore(DuckHuntEnvironment.Fields);
                 forest = BallTrapManager.GetSavedHighScore(DuckHuntEnvironment.Forest);
             }
-            else if (gameType == SoloGameType.ZombieDefense)
-            {
-                lake = ZombieDefenseManager.GetSavedHighScore(angleMode, DuckHuntEnvironment.Lake);
-                fields = ZombieDefenseManager.GetSavedHighScore(angleMode, DuckHuntEnvironment.Fields);
-                forest = ZombieDefenseManager.GetSavedHighScore(angleMode, DuckHuntEnvironment.Forest);
-            }
             else
             {
                 lake = DuckHuntManager.GetSavedHighScore(angleMode, DuckHuntEnvironment.Lake);
@@ -543,12 +548,8 @@ namespace ARLaserTag.UI
 
         public void RefreshSoloAngleRecordBadges(SoloGameType gameType = SoloGameType.DuckHunt)
         {
-            int rec180 = gameType == SoloGameType.ZombieDefense
-                ? ZombieDefenseManager.GetBestHighScoreForAngle(DuckHuntAngleMode.Mode180)
-                : DuckHuntManager.GetBestHighScoreForAngle(DuckHuntAngleMode.Mode180);
-            int rec360 = gameType == SoloGameType.ZombieDefense
-                ? ZombieDefenseManager.GetBestHighScoreForAngle(DuckHuntAngleMode.Mode360)
-                : DuckHuntManager.GetBestHighScoreForAngle(DuckHuntAngleMode.Mode360);
+            int rec180 = DuckHuntManager.GetBestHighScoreForAngle(DuckHuntAngleMode.Mode180);
+            int rec360 = DuckHuntManager.GetBestHighScoreForAngle(DuckHuntAngleMode.Mode360);
             SetRecordBadge(recordBadge180Text, rec180);
             SetRecordBadge(recordBadge360Text, rec360);
         }
@@ -570,7 +571,7 @@ namespace ARLaserTag.UI
             SetActiveSafe(settingsPanel, show);
         }
 
-        public void SyncSettingsUI(float masterVol, float ambientVol, float gyroSens, float touchSens, bool hapticsOn)
+        public void SyncSettingsUI(float masterVol, float ambientVol, float gyroSens, float touchSens, bool hapticsOn, bool cardboardVrOn = false)
         {
             if (masterVolumeSlider != null) masterVolumeSlider.SetValueWithoutNotify(masterVol);
             if (masterVolumeValueText != null) masterVolumeValueText.text = $"{Mathf.RoundToInt(masterVol * 100f)}%";
@@ -588,6 +589,24 @@ namespace ARLaserTag.UI
             if (hapticsToggleImage != null) hapticsToggleImage.color = hapticsOn
                 ? new Color(0.10f, 0.74f, 0.44f, 1f)
                 : new Color(0.28f, 0.34f, 0.46f, 1f);
+
+            if (cardboardVrToggleText != null) cardboardVrToggleText.text = LocalizationManager.Get(cardboardVrOn ? "set_vr_on" : "set_vr_off");
+            if (cardboardVrToggleImage != null) cardboardVrToggleImage.color = cardboardVrOn
+                ? new Color(0.10f, 0.68f, 0.96f, 1f)
+                : new Color(0.28f, 0.34f, 0.46f, 1f);
+        }
+
+        public void UpdateCalibrateMagnetLabel(string label)
+        {
+            if (calibrateMagnetText != null && !string.IsNullOrEmpty(label))
+            {
+                calibrateMagnetText.text = label;
+            }
+        }
+
+        public void SetHudVisibleForVR(bool vrActive)
+        {
+            SetActiveSafe(hudRoot, !vrActive);
         }
 
         public void ShowLobby(bool show)
@@ -978,8 +997,14 @@ namespace ARLaserTag.UI
                     _ => Color.white
                 };
 
-                foreach (Image img in crosshairTransform.GetComponentsInChildren<Image>(true))
+                if (_crosshairImages == null)
                 {
+                    _crosshairImages = crosshairTransform.GetComponentsInChildren<Image>(true);
+                }
+                for (int i = 0; i < _crosshairImages.Length; i++)
+                {
+                    Image img = _crosshairImages[i];
+                    if (img == null) continue;
                     if (img.gameObject.name == "Dot")
                     {
                         img.color = state == AimLockState.None ? new Color(0f, 0.92f, 1f, 0.95f) : crossColor;
@@ -1261,6 +1286,8 @@ namespace ARLaserTag.UI
             if (closeSettingsButton != null) closeSettingsButton.onClick.AddListener(HandleCloseSettingsClick);
             if (resetSettingsButton != null) resetSettingsButton.onClick.AddListener(HandleResetSettingsClick);
             if (hapticsToggleButton != null) hapticsToggleButton.onClick.AddListener(HandleHapticsToggleClick);
+            if (cardboardVrToggleButton != null) cardboardVrToggleButton.onClick.AddListener(HandleCardboardVrToggleClick);
+            if (calibrateMagnetButton != null) calibrateMagnetButton.onClick.AddListener(HandleCalibrateMagnetClick);
             if (masterVolumeSlider != null) masterVolumeSlider.onValueChanged.AddListener(HandleMasterVolChanged);
             if (ambientVolumeSlider != null) ambientVolumeSlider.onValueChanged.AddListener(HandleAmbientVolChanged);
             if (gyroSensitivitySlider != null) gyroSensitivitySlider.onValueChanged.AddListener(HandleGyroSensChanged);
@@ -1342,6 +1369,8 @@ namespace ARLaserTag.UI
             if (closeSettingsButton != null) closeSettingsButton.onClick.RemoveListener(HandleCloseSettingsClick);
             if (resetSettingsButton != null) resetSettingsButton.onClick.RemoveListener(HandleResetSettingsClick);
             if (hapticsToggleButton != null) hapticsToggleButton.onClick.RemoveListener(HandleHapticsToggleClick);
+            if (cardboardVrToggleButton != null) cardboardVrToggleButton.onClick.RemoveListener(HandleCardboardVrToggleClick);
+            if (calibrateMagnetButton != null) calibrateMagnetButton.onClick.RemoveListener(HandleCalibrateMagnetClick);
             if (masterVolumeSlider != null) masterVolumeSlider.onValueChanged.RemoveListener(HandleMasterVolChanged);
             if (ambientVolumeSlider != null) ambientVolumeSlider.onValueChanged.RemoveListener(HandleAmbientVolChanged);
             if (gyroSensitivitySlider != null) gyroSensitivitySlider.onValueChanged.RemoveListener(HandleGyroSensChanged);
@@ -1415,6 +1444,8 @@ namespace ARLaserTag.UI
         private void HandleCloseSettingsClick() => OnCloseSettingsPressed?.Invoke();
         private void HandleResetSettingsClick() => OnResetSettingsPressed?.Invoke();
         private void HandleHapticsToggleClick() => OnHapticsTogglePressed?.Invoke();
+        private void HandleCardboardVrToggleClick() => OnCardboardVRTogglePressed?.Invoke();
+        private void HandleCalibrateMagnetClick() => OnCalibrateMagnetPressed?.Invoke();
         private void HandleMasterVolChanged(float v) => OnMasterVolumeChanged?.Invoke(v);
         private void HandleAmbientVolChanged(float v) => OnAmbientVolumeChanged?.Invoke(v);
         private void HandleGyroSensChanged(float v) => OnGyroSensitivityChanged?.Invoke(v);

@@ -125,19 +125,30 @@ namespace ARLaserTag.BallTrap
             Destroy(gameObject, 0.1f);
         }
 
+        private static readonly System.Collections.Generic.Dictionary<Color32, Material> SharedShardMaterials
+            = new System.Collections.Generic.Dictionary<Color32, Material>(4);
+
+        private static Material GetSharedShardMaterial(Color color)
+        {
+            Color32 key = color;
+            if (SharedShardMaterials.TryGetValue(key, out Material cached) && cached != null)
+            {
+                return cached;
+            }
+
+            Shader urp = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+            Material m = new Material(urp) { color = color };
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", color);
+            SharedShardMaterials[key] = m;
+            return m;
+        }
+
         private void SpawnShatterShards(Vector3 origin)
         {
             GameObject burstRoot = new GameObject("ClayShatterBurst");
             burstRoot.transform.position = origin;
 
-            Shader urp = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Sprites/Default");
-            Material shardMat = new Material(urp) { color = _shardColor };
-            if (shardMat.HasProperty("_BaseColor")) shardMat.SetColor("_BaseColor", _shardColor);
-            if (shardMat.HasProperty("_EmissionColor"))
-            {
-                shardMat.EnableKeyword("_EMISSION");
-                shardMat.SetColor("_EmissionColor", _shardColor * 0.65f);
-            }
+            Material shardMat = GetSharedShardMaterial(_shardColor);
 
             // 16 spinning 3D orange clay fragments + central dust puff
             for (int i = 0; i < 16; i++)

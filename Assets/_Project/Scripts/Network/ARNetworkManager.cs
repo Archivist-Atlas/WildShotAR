@@ -305,10 +305,10 @@ namespace ARLaserTag.Network
         private void ResolveReferences()
         {
             if (unityNetworkManager == null) unityNetworkManager = GetComponent<NetworkManager>();
-            if (unityNetworkManager == null) unityNetworkManager = FindFirstObjectByType<NetworkManager>();
+            if (unityNetworkManager == null) unityNetworkManager = FindAnyObjectByType<NetworkManager>();
             if (unityTransport == null && unityNetworkManager != null) unityTransport = unityNetworkManager.GetComponent<UnityTransport>();
             if (lanDiscovery == null) lanDiscovery = GetComponent<LanSessionDiscovery>();
-            if (lanDiscovery == null) lanDiscovery = FindFirstObjectByType<LanSessionDiscovery>();
+            if (lanDiscovery == null) lanDiscovery = FindAnyObjectByType<LanSessionDiscovery>();
         }
 
         private static string GenerateSessionCode(int length)

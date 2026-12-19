@@ -10,8 +10,8 @@ using ARLaserTag.Player;
 using ARLaserTag.ShootingRange;
 using ARLaserTag.UI;
 using ARLaserTag.Vision;
+using ARLaserTag.VR;
 using ARLaserTag.Weapons;
-using ARLaserTag.ZombieDefense;
 using UnityEngine;
 using UnityEngine.XR.ARFoundation;
 
@@ -36,7 +36,6 @@ namespace ARLaserTag.Core
         [SerializeField] private DuckHuntManager duckHuntManager;
         [SerializeField] private DuckHuntEnvironmentController duckHuntEnvironmentController;
         [SerializeField] private BallTrapManager ballTrapManager;
-        [SerializeField] private ZombieDefenseManager zombieDefenseManager;
         [SerializeField] private ShootingRangeManager shootingRangeManager;
         [SerializeField] private WeaponManager weaponManager;
         [SerializeField] private ShootingManager shootingManager;
@@ -44,6 +43,8 @@ namespace ARLaserTag.Core
         [SerializeField] private HapticManager hapticManager;
         [SerializeField] private AmbientAudioManager ambientAudio;
         [SerializeField] private SettingsManager settingsManager;
+        [SerializeField] private CardboardVRRig cardboardVRRig;
+        [SerializeField] private CardboardMagnetInput cardboardMagnetInput;
 
         [Header("Safety Settings")]
         [SerializeField] private bool requireSafetyDisclaimerOnLaunch = true;
@@ -70,12 +71,44 @@ namespace ARLaserTag.Core
 
         private void Update()
         {
+            if (CurrentState == AppSessionState.Playing &&
+                UnityEngine.InputSystem.Keyboard.current != null &&
+                UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame)
+            {
+                HandlePausePressed();
+                return;
+            }
+
             if (_isFireHeld && CurrentState == AppSessionState.Playing &&
                 weaponManager != null && weaponManager.IsAutomaticMode && weaponManager.CanFire &&
-                (healthManager == null || healthManager.IsAlive) &&
-                (zombieDefenseManager == null || !zombieDefenseManager.IsPlayingDefeatCinematic))
+                (healthManager == null || healthManager.IsAlive))
             {
                 weaponManager.TryFire();
+            }
+
+            if (cardboardVRRig != null && cardboardVRRig.IsVRActive)
+            {
+                string ammoStr = weaponManager != null
+                    ? (weaponManager.IsReloading
+                        ? LocalizationManager.Get("hud_reloading")
+                        : $"{weaponManager.CurrentAmmo} / {weaponManager.MagazineSize}")
+                    : "";
+                string modeStr = "";
+                if (duckHuntManager != null && duckHuntManager.IsRunning)
+                    modeStr = $"SCORE {duckHuntManager.Score}  •  VAGUE {duckHuntManager.CurrentWave}";
+                else if (ballTrapManager != null && ballTrapManager.IsRunning)
+                    modeStr = $"BALL-TRAP  •  {ballTrapManager.Score} PTS";
+                else if (shootingRangeManager != null && shootingRangeManager.IsRunning)
+                    modeStr = $"{shootingRangeManager.CurrentDistanceMeters:F0}M";
+                else if (healthManager != null)
+                    modeStr = $"PV {healthManager.CurrentHealth}";
+
+                string statusStr = weaponManager != null && weaponManager.SupportsFireModeSwitch
+                    ? (weaponManager.IsAutomaticMode ? "AUTO" : "SEMI")
+                    : (weaponManager != null ? weaponManager.ActiveWeaponName : "");
+                bool isShotgun = weaponManager != null && weaponManager.ActiveConfig != null &&
+                                 weaponManager.ActiveConfig.weaponId.ToLowerInvariant().Contains("shotgun");
+                cardboardVRRig.UpdateVrHud(ammoStr, modeStr, statusStr, showReticle: !isShotgun);
             }
         }
 
@@ -374,13 +407,6 @@ namespace ARLaserTag.Core
                 SetState(AppSessionState.SoloEnvSelect);
                 uiManager?.ShowSoloEnvMenu(true, _selectedSoloAngleMode, _selectedSoloGameType);
             }
-            else if (gameType == SoloGameType.ZombieDefense)
-            {
-                // Zombies 360° launches DIRECTLY into the dedicated flat Apocalyptic City (no map picker)!
-                _selectedSoloAngleMode = DuckHuntAngleMode.Mode360;
-                _selectedSoloEnvironment = DuckHuntEnvironment.ApocalypticCity;
-                networkManager?.StartSoloSession(_pendingSoloPlayerName);
-            }
             else if (gameType == SoloGameType.ShootingRange)
             {
                 // Shooting Range launches DIRECTLY into the 3D Indoor Range (180°, rear camera OFF)!
@@ -426,7 +452,7 @@ namespace ARLaserTag.Core
         {
             hapticManager?.TriggerLightTap();
             ambientAudio?.PlayUiBack();
-            if (_selectedSoloGameType == SoloGameType.BallTrap || _selectedSoloGameType == SoloGameType.ZombieDefense)
+            if (_selectedSoloGameType == SoloGameType.BallTrap)
             {
                 SetState(AppSessionState.SoloGameSelect);
                 uiManager?.ShowSoloGameSelectMenu(true);
@@ -458,7 +484,6 @@ namespace ARLaserTag.Core
             // Stop any previously active minigames cleanly
             duckHuntManager?.StopSession();
             ballTrapManager?.StopSession();
-            zombieDefenseManager?.StopSession();
             shootingRangeManager?.StopSession();
 
             // Disable YOLOv8n person detection in all 3D Non-AR modes for locked 60 FPS!
@@ -490,13 +515,6 @@ namespace ARLaserTag.Core
                         uiManager.SetCrosshairVisible(false);
                         ballTrapManager?.StartSession(_selectedSoloEnvironment);
                         uiManager.ShowToastMessage(LocalizationManager.Get("bt_pull"), 3.2f);
-                    }
-                    else if (_selectedSoloGameType == SoloGameType.ZombieDefense)
-                    {
-                        // Zombies 360° launches directly in the dedicated flat Apocalyptic City!
-                        uiManager.SetCrosshairVisible(true);
-                        zombieDefenseManager?.StartSession(DuckHuntAngleMode.Mode360, DuckHuntEnvironment.ApocalypticCity);
-                        uiManager.ShowToastMessage(LocalizationManager.Get("zd_start"), 3.6f);
                     }
                     else if (_selectedSoloGameType == SoloGameType.ShootingRange)
                     {
@@ -588,7 +606,6 @@ namespace ARLaserTag.Core
             weaponManager?.SetWeaponVisible(false);
             duckHuntManager?.StopSession();
             ballTrapManager?.StopSession();
-            zombieDefenseManager?.StopSession();
             shootingRangeManager?.StopSession();
             detectionManager?.SetDetectionEnabled(false);
             networkManager?.ShutdownCurrentSession();
@@ -722,10 +739,6 @@ namespace ARLaserTag.Core
                     weaponManager?.SetWeaponVisible(true);
                     ballTrapManager?.StartSession(_selectedSoloEnvironment);
                 }
-                else if (_selectedSoloGameType == SoloGameType.ZombieDefense)
-                {
-                    zombieDefenseManager?.StartSession(DuckHuntAngleMode.Mode360, DuckHuntEnvironment.ApocalypticCity);
-                }
                 else if (_selectedSoloGameType == SoloGameType.ShootingRange)
                 {
                     shootingRangeManager?.StartSession();
@@ -787,25 +800,6 @@ namespace ARLaserTag.Core
             uiManager?.ShowMatchEnd(true, title, board, canRestartRound: true, restartLabel: LocalizationManager.Get("btn_replay"), rawTitle: true);
         }
 
-        private void HandleZombieStatsChanged(int score, int wave, int kills, string nextWeaponLabel)
-        {
-            uiManager?.SetCustomHudTopLeftLine(LocalizationManager.Format("zd_hud_line", score, wave, kills, nextWeaponLabel));
-        }
-
-        private void HandleZombieWaveStatusChanged(int wave, int remaining)
-        {
-            uiManager?.SetCustomHudTopCenterText($"VAGUE {wave}  •  {remaining}", Color.white);
-            uiManager?.UpdateNetworkBadge($"{LocalizationManager.Get("solo_zombie")} • VAGUE {wave}");
-        }
-
-        private void HandleZombieDefeatStarted()
-        {
-            uiManager?.SetGameplayButtonsInteractable(false);
-        }
-
-        private void HandleZombieBanner(string msg) => uiManager?.ShowToastMessage(msg, 2.8f);
-        private void HandleZombieDevourPulse(bool heavy) => uiManager?.TriggerDamageFlash(heavy);
-
         private void HandleRangeHudUpdated(string topLeft, string lastShot, Color lastColor)
         {
             uiManager?.SetCustomHudTopLeftLine(topLeft);
@@ -830,14 +824,6 @@ namespace ARLaserTag.Core
         private void HandleWeaponFireModeChanged(bool supportsSwitch, bool isAuto)
         {
             uiManager?.SetFireModeIndicator(supportsSwitch, isAuto);
-        }
-
-        private void HandleZombieDefenseEnded(ZombieDefenseSummary s)
-        {
-            combatAudio?.PlayLocalEliminated();
-            string title = LocalizationManager.Get("zd_devoured");
-            string board = LocalizationManager.Format("zd_end_board", s.WavesSurvived, s.FinalScore, s.HighScore, s.ZombiesKilled, s.FinalWeaponName);
-            uiManager?.ShowMatchEnd(true, title, board, canRestartRound: true, restartLabel: LocalizationManager.Get("btn_replay"), rawTitle: true);
         }
 
         private void HandleDuckHudStatsChanged(int score, int highScore, int combo, int ducksShot)
@@ -946,6 +932,89 @@ namespace ARLaserTag.Core
             SyncSettingsToUI();
         }
 
+        private void HandleCardboardVRTogglePressed()
+        {
+            if (settingsManager != null)
+            {
+                settingsManager.SetCardboardVREnabled(!settingsManager.CardboardVREnabled);
+                settingsManager.Save();
+            }
+            hapticManager?.TriggerLightTap();
+            ambientAudio?.PlayUiClick();
+            SyncSettingsToUI();
+            RefreshCardboardVRState();
+        }
+
+        private void HandleCalibrateMagnetPressed()
+        {
+            if (cardboardMagnetInput == null) return;
+            hapticManager?.TriggerLightTap();
+            cardboardMagnetInput.StartCalibration(
+                status =>
+                {
+                    uiManager?.UpdateCalibrateMagnetLabel(status);
+                    uiManager?.ShowToastMessage(status, 2.5f);
+                },
+                _ =>
+                {
+                    uiManager?.UpdateCalibrateMagnetLabel(LocalizationManager.Get("set_vr_cal_btn"));
+                });
+        }
+
+        private void HandleVRTriggerPressed()
+        {
+            if (CurrentState != AppSessionState.Playing) return;
+
+            if (shootingRangeManager != null && shootingRangeManager.IsRunning)
+            {
+                Camera cam = arManager != null && arManager.ARCamera != null ? arManager.ARCamera : Camera.main;
+                if (cam != null)
+                {
+                    Ray centerRay = new Ray(cam.transform.position, cam.transform.forward);
+                    if (shootingRangeManager.TryInteractWithCounterOrControls(centerRay))
+                    {
+                        return;
+                    }
+                }
+            }
+
+            if (weaponManager != null && !weaponManager.IsReloading && weaponManager.CurrentAmmo <= 0)
+            {
+                HandleReloadPressed();
+                return;
+            }
+
+            HandleFirePressed();
+        }
+
+        private void RefreshCardboardVRState()
+        {
+            bool vrOn = CurrentState == AppSessionState.Playing &&
+                        settingsManager != null &&
+                        settingsManager.CardboardVREnabled;
+
+            bool isNonArScenic = duckHuntEnvironmentController != null && duckHuntEnvironmentController.IsScenicNonArActive;
+            Camera cam = arManager != null ? arManager.ARCamera : Camera.main;
+
+            if (vrOn)
+            {
+                cardboardVRRig?.ActivateVR(cam, arPassthroughActive: !isNonArScenic);
+                cardboardMagnetInput?.SetActive(true);
+                duckHuntEnvironmentController?.SetCardboardVRActive(true);
+                uiManager?.SetHudVisibleForVR(true);
+            }
+            else
+            {
+                cardboardVRRig?.DeactivateVR();
+                cardboardMagnetInput?.SetActive(false);
+                duckHuntEnvironmentController?.SetCardboardVRActive(false);
+                if (CurrentState == AppSessionState.Playing)
+                {
+                    uiManager?.SetHudVisibleForVR(false);
+                }
+            }
+        }
+
         private void SyncSettingsToUI()
         {
             if (uiManager == null || settingsManager == null) return;
@@ -954,7 +1023,8 @@ namespace ARLaserTag.Core
                 settingsManager.AmbientVolume,
                 settingsManager.GyroSensitivity,
                 settingsManager.TouchSensitivity,
-                settingsManager.HapticsEnabled);
+                settingsManager.HapticsEnabled,
+                settingsManager.CardboardVREnabled);
         }
 
         private void HandleRoundRestarted()
@@ -1021,10 +1091,6 @@ namespace ARLaserTag.Core
             {
                 return;
             }
-            if (zombieDefenseManager != null && zombieDefenseManager.IsPlayingDefeatCinematic)
-            {
-                return;
-            }
 
             if (healthManager != null && !healthManager.IsAlive)
             {
@@ -1037,10 +1103,6 @@ namespace ARLaserTag.Core
         private void HandleReloadPressed()
         {
             if (CurrentState != AppSessionState.Playing)
-            {
-                return;
-            }
-            if (zombieDefenseManager != null && zombieDefenseManager.IsPlayingDefeatCinematic)
             {
                 return;
             }
@@ -1224,6 +1286,7 @@ namespace ARLaserTag.Core
         private void SetState(AppSessionState newState)
         {
             CurrentState = newState;
+            RefreshCardboardVRState();
             Debug.Log($"[GameManager] State -> {CurrentState}");
         }
 
@@ -1240,7 +1303,6 @@ namespace ARLaserTag.Core
             if (duckHuntManager == null) duckHuntManager = FindAnyObjectByType<DuckHuntManager>();
             if (duckHuntEnvironmentController == null) duckHuntEnvironmentController = FindAnyObjectByType<DuckHuntEnvironmentController>();
             if (ballTrapManager == null) ballTrapManager = FindAnyObjectByType<BallTrapManager>();
-            if (zombieDefenseManager == null) zombieDefenseManager = FindAnyObjectByType<ZombieDefenseManager>();
             if (shootingRangeManager == null) shootingRangeManager = FindAnyObjectByType<ShootingRangeManager>();
             if (weaponManager == null) weaponManager = FindAnyObjectByType<WeaponManager>();
             if (shootingManager == null) shootingManager = FindAnyObjectByType<ShootingManager>();
@@ -1248,6 +1310,8 @@ namespace ARLaserTag.Core
             if (hapticManager == null) hapticManager = FindAnyObjectByType<HapticManager>();
             if (ambientAudio == null) ambientAudio = FindAnyObjectByType<AmbientAudioManager>();
             if (settingsManager == null) settingsManager = FindAnyObjectByType<SettingsManager>();
+            if (cardboardVRRig == null) cardboardVRRig = FindAnyObjectByType<CardboardVRRig>();
+            if (cardboardMagnetInput == null) cardboardMagnetInput = FindAnyObjectByType<CardboardMagnetInput>();
         }
 
         private void SubscribeEvents()
@@ -1314,17 +1378,6 @@ namespace ARLaserTag.Core
                 ballTrapManager.OnSessionEnded += HandleBallTrapEnded;
             }
 
-            if (zombieDefenseManager != null)
-            {
-                zombieDefenseManager.OnHudStatsChanged += HandleZombieStatsChanged;
-                zombieDefenseManager.OnWaveStatusChanged += HandleZombieWaveStatusChanged;
-                zombieDefenseManager.OnBannerMessage += HandleZombieBanner;
-                zombieDefenseManager.OnDirectionalHintChanged += HandleDuckDirectionalHint;
-                zombieDefenseManager.OnDevourBloodPulse += HandleZombieDevourPulse;
-                zombieDefenseManager.OnDefeatCinematicStarted += HandleZombieDefeatStarted;
-                zombieDefenseManager.OnSessionEnded += HandleZombieDefenseEnded;
-            }
-
             if (shootingRangeManager != null)
             {
                 shootingRangeManager.OnRangeHudUpdated += HandleRangeHudUpdated;
@@ -1383,6 +1436,8 @@ namespace ARLaserTag.Core
                 uiManager.OnGyroSensitivityChanged += HandleGyroSensitivityChanged;
                 uiManager.OnTouchSensitivityChanged += HandleTouchSensitivityChanged;
                 uiManager.OnHapticsTogglePressed += HandleHapticsTogglePressed;
+                uiManager.OnCardboardVRTogglePressed += HandleCardboardVRTogglePressed;
+                uiManager.OnCalibrateMagnetPressed += HandleCalibrateMagnetPressed;
                 uiManager.OnOpenLanguageMenuPressed += HandleOpenLanguageMenuPressed;
                 uiManager.OnLanguageOptionTapped += HandleLanguageOptionTapped;
                 uiManager.OnConfirmLanguagePressed += HandleConfirmLanguagePressed;
@@ -1390,6 +1445,18 @@ namespace ARLaserTag.Core
                 uiManager.OnRangeResetPressed += HandleRangeResetPressed;
                 uiManager.OnFireHoldChanged += HandleFireHoldChanged;
                 uiManager.OnFireModeTogglePressed += HandleFireModeTogglePressed;
+            }
+
+            if (cardboardMagnetInput != null)
+            {
+                cardboardMagnetInput.OnTriggerPressed += HandleVRTriggerPressed;
+                cardboardMagnetInput.OnTriggerHeldChanged += HandleFireHoldChanged;
+                cardboardMagnetInput.OnReloadTriggered += HandleReloadPressed;
+            }
+
+            if (duckHuntEnvironmentController != null)
+            {
+                duckHuntEnvironmentController.OnVRLookDownReloadGesture += HandleReloadPressed;
             }
         }
 
@@ -1457,17 +1524,6 @@ namespace ARLaserTag.Core
                 ballTrapManager.OnSessionEnded -= HandleBallTrapEnded;
             }
 
-            if (zombieDefenseManager != null)
-            {
-                zombieDefenseManager.OnHudStatsChanged -= HandleZombieStatsChanged;
-                zombieDefenseManager.OnWaveStatusChanged -= HandleZombieWaveStatusChanged;
-                zombieDefenseManager.OnBannerMessage -= HandleZombieBanner;
-                zombieDefenseManager.OnDirectionalHintChanged -= HandleDuckDirectionalHint;
-                zombieDefenseManager.OnDevourBloodPulse -= HandleZombieDevourPulse;
-                zombieDefenseManager.OnDefeatCinematicStarted -= HandleZombieDefeatStarted;
-                zombieDefenseManager.OnSessionEnded -= HandleZombieDefenseEnded;
-            }
-
             if (shootingRangeManager != null)
             {
                 shootingRangeManager.OnRangeHudUpdated -= HandleRangeHudUpdated;
@@ -1526,6 +1582,8 @@ namespace ARLaserTag.Core
                 uiManager.OnGyroSensitivityChanged -= HandleGyroSensitivityChanged;
                 uiManager.OnTouchSensitivityChanged -= HandleTouchSensitivityChanged;
                 uiManager.OnHapticsTogglePressed -= HandleHapticsTogglePressed;
+                uiManager.OnCardboardVRTogglePressed -= HandleCardboardVRTogglePressed;
+                uiManager.OnCalibrateMagnetPressed -= HandleCalibrateMagnetPressed;
                 uiManager.OnOpenLanguageMenuPressed -= HandleOpenLanguageMenuPressed;
                 uiManager.OnLanguageOptionTapped -= HandleLanguageOptionTapped;
                 uiManager.OnConfirmLanguagePressed -= HandleConfirmLanguagePressed;
@@ -1533,6 +1591,18 @@ namespace ARLaserTag.Core
                 uiManager.OnRangeResetPressed -= HandleRangeResetPressed;
                 uiManager.OnFireHoldChanged -= HandleFireHoldChanged;
                 uiManager.OnFireModeTogglePressed -= HandleFireModeTogglePressed;
+            }
+
+            if (cardboardMagnetInput != null)
+            {
+                cardboardMagnetInput.OnTriggerPressed -= HandleVRTriggerPressed;
+                cardboardMagnetInput.OnTriggerHeldChanged -= HandleFireHoldChanged;
+                cardboardMagnetInput.OnReloadTriggered -= HandleReloadPressed;
+            }
+
+            if (duckHuntEnvironmentController != null)
+            {
+                duckHuntEnvironmentController.OnVRLookDownReloadGesture -= HandleReloadPressed;
             }
         }
     }

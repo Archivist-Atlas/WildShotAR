@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using ARLaserTag.AR;
 using ARLaserTag.ShootingRange;
-using ARLaserTag.ZombieDefense;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -13,22 +12,14 @@ using Touch = UnityEngine.InputSystem.EnhancedTouch.Touch;
 namespace ARLaserTag.DuckHunt
 {
     /// <summary>
-    /// Manages switching between real ARCore camera feed and Non-AR 3D Scenic Hunting Environments
-    /// (Étang & Roseaux, Champs & Prairie, Forêt & Montagne) for Mode 180°!
-    /// In Non-AR Scenic mode:
-    /// - Disables ARCameraBackground & pauses ARSession (saves battery, crisp scenic backdrop).
-    /// - Builds a curved 220° panoramic painted cyclorama + 3D parallax foreground props.
-    /// - Drives smooth dual seated aiming: Gyroscope tilt + Touch-Drag anywhere outside UI buttons.
+    /// Manages switching between real ARCore camera feed and Non-AR 3D Scenic Environments
+    /// (Étang & Roseaux, Champs & Prairie, Forêt & Montagne, Stand de Tir Tactique).
+    /// Supports both Mode 180° (seated, zero rear camera) and Mode 360° (silent background 6DoF tracking).
     /// </summary>
     public class DuckHuntEnvironmentController : MonoBehaviour
     {
         [Header("References")]
         [SerializeField] private ARManager arManager;
-
-        [Header("Panoramic Backdrop Textures (Lake & Fields)")]
-        [SerializeField] private Texture2D lakePanoramaTexture;
-        [SerializeField] private Texture2D fieldsPanoramaTexture;
-        [SerializeField] private Texture2D forestPanoramaTexture;
 
         [Header("Full 3D Realistic Forest Asset Pack (Poly Haven CC0)")]
         [SerializeField] private RealisticForestAssetPack realisticForestAssets;
@@ -58,8 +49,6 @@ namespace ARLaserTag.DuckHunt
         private readonly List<Material> _runtimeMaterials = new List<Material>();
         private readonly List<Transform> _swayingProps = new List<Transform>();
         private readonly List<Quaternion> _swayBaseRotations = new List<Quaternion>();
-        private readonly List<Light> _policeLights = new List<Light>();
-        private readonly List<Renderer> _policeBeacons = new List<Renderer>();
 
         private ARCameraBackground _arCamBg;
         private TrackedPoseDriver _trackedPoseDriver;
@@ -103,6 +92,28 @@ namespace ARLaserTag.DuckHunt
         private Vector2 _smoothedWalkXZ;
         private bool _hasPrevAttitude;
         private Quaternion _prevAttitudeRot;
+
+        // Google Cardboard VR magnet-immune head tracking (pure Gyroscope + GravitySensor — ZERO magnetometer!)
+        public bool IsCardboardVRActive { get; private set; }
+        public event System.Action OnVRLookDownReloadGesture;
+        private float _aimRoll;
+        private float _vrLookDownTimer;
+        private float _vrReloadGestureCooldown;
+
+        public void SetCardboardVRActive(bool active)
+        {
+            IsCardboardVRActive = active;
+            _vrLookDownTimer = 0f;
+            _hasPrevAttitude = false;
+            if (!active)
+            {
+                _aimRoll = 0f;
+            }
+            else
+            {
+                EnableMotionSensorsIfPresent();
+            }
+        }
 
         public void SetLookControlEnabled(bool enabled)
         {
@@ -262,11 +273,13 @@ namespace ARLaserTag.DuckHunt
                 float maxPlausiblePosStep = Mathf.Max(0.25f, dt * 6.0f);
 
                 // Always keep previous AttitudeSensor sample fresh for seamless ARCore <-> AttitudeSensor handoff.
-                bool hasAttitude = TryReadAbsoluteAttitude(out Quaternion worldAttitudeRot);
+                // In Cardboard VR mode, NEVER read AttitudeSensor (magnet button spikes magnetometer -> yaw jump!).
+                Quaternion worldAttitudeRot = Quaternion.identity;
+                bool hasAttitude = !IsCardboardVRActive && TryReadAbsoluteAttitude(out worldAttitudeRot);
                 bool hasGravity = TryReadGravityPitch(out float gravPitchDeg);
                 bool usingSilent6DoF = false;
 
-                if (_isFull360Yaw && arManager != null && arManager.IsTracking && _arPosAction != null && _arRotAction != null)
+                if (!IsCardboardVRActive && _isFull360Yaw && arManager != null && arManager.IsTracking && _arPosAction != null && _arRotAction != null)
                 {
                     Vector3 rawPos = _arPosAction.ReadValue<Vector3>();
                     Quaternion rawRot = _arRotAction.ReadValue<Quaternion>();
@@ -325,7 +338,13 @@ namespace ARLaserTag.DuckHunt
                     }
                 }
 
-                if (!usingSilent6DoF)
+                if (IsCardboardVRActive)
+                {
+                    // Pure magnet-immune VR tracking: 1:1 Gyroscope yaw/pitch/roll + GravitySensor complementary tilt stabilization
+                    _hasPrevArPose = false;
+                    UpdateVRGyroAndGravity(dt, hasGravity, gravPitchDeg);
+                }
+                else if (!usingSilent6DoF)
                 {
                     // Re-anchor cleanly whenever ARCore resumes tracking, and hold current _walkTargetXZ (never teleport to 0,0!).
                     _hasPrevArPose = false;
@@ -382,7 +401,26 @@ namespace ARLaserTag.DuckHunt
                 _smoothedWalkXZ = Vector2.Lerp(_smoothedWalkXZ, _walkTargetXZ, Mathf.Clamp01(dt * 14f));
                 float eyeY = ComputeActiveCameraEyeY(ActiveEnvironment, _smoothedWalkXZ.x, _smoothedWalkXZ.y);
                 _mainCam.transform.position = new Vector3(_smoothedWalkXZ.x, eyeY, _smoothedWalkXZ.y);
-                _mainCam.transform.rotation = Quaternion.Euler(-_aimPitch, _aimYaw, 0f);
+                _mainCam.transform.rotation = Quaternion.Euler(-_aimPitch, _aimYaw, IsCardboardVRActive ? _aimRoll : 0f);
+
+                if (IsCardboardVRActive)
+                {
+                    if (_vrReloadGestureCooldown > 0f) _vrReloadGestureCooldown -= dt;
+                    if (_aimPitch < -55f && _vrReloadGestureCooldown <= 0f)
+                    {
+                        _vrLookDownTimer += dt;
+                        if (_vrLookDownTimer >= 0.45f)
+                        {
+                            _vrLookDownTimer = 0f;
+                            _vrReloadGestureCooldown = 2.2f;
+                            OnVRLookDownReloadGesture?.Invoke();
+                        }
+                    }
+                    else
+                    {
+                        _vrLookDownTimer = 0f;
+                    }
+                }
 
                 if (_skyDomeTransform != null)
                 {
@@ -401,30 +439,46 @@ namespace ARLaserTag.DuckHunt
                 Quaternion baseRot = i < _swayBaseRotations.Count ? _swayBaseRotations[i] : Quaternion.identity;
                 tr.localRotation = baseRot * Quaternion.Euler(sway * 0.45f, 0f, sway);
             }
+        }
 
-            // Alternating red/blue police lightbar strobe in Apocalyptic City
-            if (_policeLights.Count >= 2 || _policeBeacons.Count >= 2)
+        private void UpdateVRGyroAndGravity(float dt, bool hasGravity, float gravPitchDeg)
+        {
+            UnityEngine.InputSystem.Gyroscope gyro = UnityEngine.InputSystem.Gyroscope.current;
+            if (gyro != null && gyro.enabled)
             {
-                bool redOn = Mathf.Repeat(t * 2.8f, 1.0f) < 0.5f;
-                for (int i = 0; i < _policeLights.Count; i++)
+                Vector3 angVel = gyro.angularVelocity.ReadValue();
+                if (angVel.sqrMagnitude >= 0.00015f)
                 {
-                    if (_policeLights[i] != null)
-                        _policeLights[i].intensity = (i % 2 == 0 ? redOn : !redOn) ? 3.2f : 0.15f;
-                }
-                for (int i = 0; i < _policeBeacons.Count; i++)
-                {
-                    if (_policeBeacons[i] != null && _policeBeacons[i].sharedMaterial != null)
+                    float yawDelta = -angVel.y * Mathf.Rad2Deg * dt;
+                    float pitchDelta = angVel.x * Mathf.Rad2Deg * dt;
+                    float rollDelta = -angVel.z * Mathf.Rad2Deg * dt;
+                    if (!InputSystem.settings.compensateForScreenOrientation && Screen.orientation == ScreenOrientation.LandscapeRight)
                     {
-                        bool on = i % 2 == 0 ? redOn : !redOn;
-                        Color c = (i % 2 == 0)
-                            ? (on ? new Color(1.0f, 0.12f, 0.10f, 1f) : new Color(0.22f, 0.04f, 0.04f, 1f))
-                            : (on ? new Color(0.14f, 0.52f, 1.0f, 1f) : new Color(0.04f, 0.10f, 0.24f, 1f));
-                        Material bm = _policeBeacons[i].sharedMaterial;
-                        if (bm.HasProperty("_BaseColor")) bm.SetColor("_BaseColor", c);
-                        else if (bm.HasProperty("_Color")) bm.SetColor("_Color", c);
+                        yawDelta = -yawDelta;
+                        pitchDelta = -pitchDelta;
+                        rollDelta = -rollDelta;
+                    }
+                    _aimYaw += yawDelta;
+                    _aimPitch += pitchDelta;
+                    _aimRoll += rollDelta;
+                }
+            }
+
+            if (hasGravity)
+            {
+                _aimPitch = Mathf.Lerp(_aimPitch, gravPitchDeg, Mathf.Clamp01(dt * 2.4f));
+                UnityEngine.InputSystem.GravitySensor grav = UnityEngine.InputSystem.GravitySensor.current;
+                if (grav != null && grav.enabled)
+                {
+                    Vector3 g = grav.gravity.ReadValue();
+                    float gravRollDeg = Mathf.Atan2(-g.x, -g.y) * Mathf.Rad2Deg;
+                    if (!float.IsNaN(gravRollDeg) && Mathf.Abs(g.z) < 0.88f)
+                    {
+                        _aimRoll = Mathf.LerpAngle(_aimRoll, gravRollDeg, Mathf.Clamp01(dt * 3.0f));
                     }
                 }
             }
+            _aimRoll = Mathf.Clamp(_aimRoll, -45f, 45f);
         }
 
         private void UpdateGyroAiming(bool updatePitch)
@@ -534,9 +588,9 @@ namespace ARLaserTag.DuckHunt
             if (_mainCam != null)
             {
                 _mainCam.clearFlags = CameraClearFlags.SolidColor;
-                _mainCam.backgroundColor = env == DuckHuntEnvironment.ApocalypticCity
-                    ? new Color(0.14f, 0.12f, 0.15f, 1f)
-                    : (env == DuckHuntEnvironment.ShootingRange ? new Color(0.16f, 0.17f, 0.20f, 1f) : new Color(0.70f, 0.81f, 0.90f, 1f));
+                _mainCam.backgroundColor = env == DuckHuntEnvironment.ShootingRange
+                    ? new Color(0.16f, 0.17f, 0.20f, 1f)
+                    : new Color(0.70f, 0.81f, 0.90f, 1f);
                 _mainCam.fieldOfView = 62f;
                 _mainCam.farClipPlane = 460f;
                 _mainCam.transform.position = new Vector3(0f, ComputeActiveCameraEyeY(env), 0f);
@@ -560,7 +614,6 @@ namespace ARLaserTag.DuckHunt
                 DuckHuntEnvironment.Forest => RealisticForestBuilder.SampleTerrainHeight(x, z),
                 DuckHuntEnvironment.Fields => RealisticFieldsBuilder.SampleTerrainHeight(x, z),
                 DuckHuntEnvironment.Lake => 0.05f,
-                DuckHuntEnvironment.ApocalypticCity => 0f,
                 DuckHuntEnvironment.ShootingRange => 0f,
                 _ => 0f
             };
@@ -573,7 +626,6 @@ namespace ARLaserTag.DuckHunt
                 DuckHuntEnvironment.Forest => RealisticForestBuilder.SampleTerrainHeight(x, z) + 1.65f,
                 DuckHuntEnvironment.Fields => RealisticFieldsBuilder.SampleTerrainHeight(x, z) + 1.65f,
                 DuckHuntEnvironment.Lake => RealisticLakeBuilder.PlayerEyeHeightY,
-                DuckHuntEnvironment.ApocalypticCity => 1.65f,
                 DuckHuntEnvironment.ShootingRange => 1.60f,
                 _ => 1.65f
             };
@@ -608,6 +660,7 @@ namespace ARLaserTag.DuckHunt
             {
                 ApplyOutdoorAtmosphereAndLighting(isFields: false);
                 RealisticForestBuilder.BuildFull3DForest(_scenicWorldRoot.transform, realisticForestAssets, _swayingProps, out _skyDomeTransform);
+                EnableInstancingOnWorld(_scenicWorldRoot);
                 CacheSwayBaseRotations();
                 if (_skyDomeTransform != null && _mainCam != null)
                 {
@@ -621,6 +674,7 @@ namespace ARLaserTag.DuckHunt
             {
                 ApplyOutdoorAtmosphereAndLighting(isFields: true);
                 RealisticFieldsBuilder.BuildFull3DFields(_scenicWorldRoot.transform, realisticFieldsAssets, _swayingProps, out _skyDomeTransform);
+                EnableInstancingOnWorld(_scenicWorldRoot);
                 CacheSwayBaseRotations();
                 if (_skyDomeTransform != null && _mainCam != null)
                 {
@@ -634,19 +688,8 @@ namespace ARLaserTag.DuckHunt
             {
                 ApplyOutdoorAtmosphereAndLighting(isFields: true);
                 RealisticLakeBuilder.BuildFull3DLake(_scenicWorldRoot.transform, realisticLakeAssets, _swayingProps, out _skyDomeTransform);
+                EnableInstancingOnWorld(_scenicWorldRoot);
                 CacheSwayBaseRotations();
-                if (_skyDomeTransform != null && _mainCam != null)
-                {
-                    _skyDomeTransform.position = _mainCam.transform.position;
-                }
-                return;
-            }
-
-            // APOCALYPTIC CITY = 100% FLAT (y=0.00m) Infected City for Zombies 360°
-            if (env == DuckHuntEnvironment.ApocalypticCity)
-            {
-                ApplyApocalypticAtmosphereAndLighting();
-                ApocalypticCityBuilder.BuildApocalypticCity(_scenicWorldRoot.transform, out _skyDomeTransform, _policeLights, _policeBeacons);
                 if (_skyDomeTransform != null && _mainCam != null)
                 {
                     _skyDomeTransform.position = _mainCam.transform.position;
@@ -658,7 +701,8 @@ namespace ARLaserTag.DuckHunt
             if (env == DuckHuntEnvironment.ShootingRange)
             {
                 ApplyShootingRangeLighting();
-                ShootingRangeBuilder.BuildShootingRange(_scenicWorldRoot.transform, out _skyDomeTransform);
+                ShootingRangeBuilder.BuildShootingRange(_scenicWorldRoot.transform, out _skyDomeTransform, _runtimeMaterials);
+                EnableInstancingOnWorld(_scenicWorldRoot);
                 return;
             }
 
@@ -677,7 +721,7 @@ namespace ARLaserTag.DuckHunt
             _origAmbientEquator = RenderSettings.ambientEquatorColor;
             _origAmbientGround = RenderSettings.ambientGroundColor;
 
-            foreach (Light l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+            foreach (Light l in FindObjectsByType<Light>())
             {
                 if (l.type == LightType.Directional)
                 {
@@ -689,29 +733,6 @@ namespace ARLaserTag.DuckHunt
                 }
             }
             _savedRenderState = true;
-        }
-
-        private void ApplyApocalypticAtmosphereAndLighting()
-        {
-            CaptureOriginalRenderSettingsIfNeeded();
-            RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = new Color(0.20f, 0.16f, 0.18f, 1f);
-            RenderSettings.fogDensity = 0.011f;
-
-            // Balanced dusk ambient so rigged PBR zombies & textures pop clearly (NEVER black silhouettes!)
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.38f, 0.36f, 0.42f, 1f);
-            RenderSettings.ambientEquatorColor = new Color(0.34f, 0.27f, 0.24f, 1f);
-            RenderSettings.ambientGroundColor = new Color(0.20f, 0.18f, 0.18f, 1f);
-
-            if (_sunLight != null)
-            {
-                Vector3 dir = new Vector3(-0.35f, 0.48f, 0.80f).normalized;
-                _sunLight.transform.rotation = Quaternion.LookRotation(-dir, Vector3.up);
-                _sunLight.color = new Color(1.0f, 0.80f, 0.62f, 1f);
-                _sunLight.intensity = 1.28f;
-            }
         }
 
         private void ApplyShootingRangeLighting()
@@ -783,263 +804,6 @@ namespace ARLaserTag.DuckHunt
                 _sunLight.intensity = _origSunIntensity;
             }
             _savedRenderState = false;
-        }
-
-        private void BuildPanoramicCyclorama(Transform parent, Texture2D tex, float radius, float arcDegrees, float yBottom, float yTop)
-        {
-            GameObject cylGo = new GameObject("PanoramicCyclorama");
-            cylGo.transform.SetParent(parent, false);
-
-            int segs = 48;
-            Mesh mesh = new Mesh { name = "ScenicCycloramaMesh" };
-            Vector3[] verts = new Vector3[(segs + 1) * 2];
-            Vector2[] uvs = new Vector2[(segs + 1) * 2];
-            int[] tris = new int[segs * 6];
-
-            float halfArcRad = arcDegrees * 0.5f * Mathf.Deg2Rad;
-            for (int i = 0; i <= segs; i++)
-            {
-                float u = (float)i / segs;
-                float angle = Mathf.Lerp(-halfArcRad, halfArcRad, u);
-                float x = Mathf.Sin(angle) * radius;
-                float z = Mathf.Cos(angle) * radius;
-
-                verts[i * 2] = new Vector3(x, yBottom, z);
-                verts[i * 2 + 1] = new Vector3(x, yTop, z);
-
-                uvs[i * 2] = new Vector2(u, 0f);
-                uvs[i * 2 + 1] = new Vector2(u, 1f);
-            }
-
-            int ti = 0;
-            for (int i = 0; i < segs; i++)
-            {
-                int b0 = i * 2;
-                int t0 = b0 + 1;
-                int b1 = b0 + 2;
-                int t1 = b0 + 3;
-
-                // Facing INWARD toward camera at origin
-                tris[ti++] = b0; tris[ti++] = t0; tris[ti++] = t1;
-                tris[ti++] = b0; tris[ti++] = t1; tris[ti++] = b1;
-            }
-
-            mesh.vertices = verts;
-            mesh.uv = uvs;
-            mesh.triangles = tris;
-            mesh.RecalculateNormals();
-
-            MeshFilter mf = cylGo.AddComponent<MeshFilter>();
-            mf.sharedMesh = mesh;
-
-            MeshRenderer mr = cylGo.AddComponent<MeshRenderer>();
-            Shader unlitShader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Texture") ?? Shader.Find("Sprites/Default");
-            Material mat = new Material(unlitShader);
-            if (tex != null)
-            {
-                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
-                if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
-            }
-            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
-            else if (mat.HasProperty("_Color")) mat.SetColor("_Color", Color.white);
-
-            _runtimeMaterials.Add(mat);
-            mr.sharedMaterial = mat;
-            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            mr.receiveShadows = false;
-        }
-
-        private void CreateScenicGround(Transform parent, Color color, bool glossyWater)
-        {
-            GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            ground.name = glossyWater ? "LakeWaterPlane" : "MeadowGround";
-            ground.transform.SetParent(parent, false);
-            ground.transform.position = new Vector3(0f, -0.35f, 14f);
-            ground.transform.localScale = new Vector3(90f, 0.2f, 90f);
-            Destroy(ground.GetComponent<Collider>());
-
-            Material m = CreateLitMat(color, glossyWater ? 0.35f : 0.02f, glossyWater ? 0.85f : 0.25f);
-            AssignMat(ground, m);
-        }
-
-        private void BuildLakeForegroundProps(Transform parent)
-        {
-            Material reedGreen = CreateLitMat(new Color(0.24f, 0.46f, 0.16f, 1f), 0.02f, 0.30f);
-            Material cattailBrown = CreateLitMat(new Color(0.38f, 0.20f, 0.09f, 1f), 0.02f, 0.25f);
-            Material dockWood = CreateLitMat(new Color(0.46f, 0.30f, 0.16f, 1f), 0.04f, 0.32f);
-
-            // Wooden dock edge at bottom foreground
-            for (int p = 0; p < 6; p++)
-            {
-                GameObject plank = CreateNoColliderProp(PrimitiveType.Cube, $"DockPlank_{p}", parent,
-                    new Vector3(-2.6f + p * 0.55f, 0.12f, 3.8f), new Vector3(0.46f, 0.08f, 1.4f), Vector3.zero, dockWood);
-                plank.transform.Rotate(0f, 6f, 0f);
-            }
-
-            // Left & Right swaying clusters of reeds and cattails framing the water view
-            float[] reedAngles = { -58f, -48f, -38f, -29f, -22f, 22f, 30f, 40f, 50f, 60f };
-            for (int i = 0; i < reedAngles.Length; i++)
-            {
-                float rad = reedAngles[i] * Mathf.Deg2Rad;
-                float dist = 6.2f + (i % 3) * 1.4f;
-                Vector3 basePos = new Vector3(Mathf.Sin(rad) * dist, 0f, Mathf.Cos(rad) * dist);
-
-                for (int r = 0; r < 3; r++)
-                {
-                    float h = 1.6f + r * 0.35f + (i % 2) * 0.25f;
-                    Vector3 pos = basePos + new Vector3((r - 1) * 0.28f, h * 0.5f - 0.2f, (r % 2) * 0.2f);
-                    GameObject stalk = CreateNoColliderProp(PrimitiveType.Cylinder, $"Reed_{i}_{r}", parent,
-                        pos, new Vector3(0.055f, h * 0.5f, 0.055f), new Vector3(0f, 0f, (r - 1) * 5f), reedGreen);
-                    _swayingProps.Add(stalk.transform);
-
-                    if (r == 1)
-                    {
-                        CreateNoColliderProp(PrimitiveType.Capsule, $"Cattail_{i}", stalk.transform,
-                            new Vector3(0f, 0.72f, 0f), new Vector3(2.2f, 0.16f, 2.2f), Vector3.zero, cattailBrown);
-                    }
-                }
-            }
-        }
-
-        private void BuildFieldsForegroundProps(Transform parent)
-        {
-            Material fenceWood = CreateLitMat(new Color(0.44f, 0.29f, 0.15f, 1f), 0.03f, 0.28f);
-            Material hayGold = CreateLitMat(new Color(0.84f, 0.68f, 0.26f, 1f), 0.02f, 0.22f);
-            Material bushGreen = CreateLitMat(new Color(0.22f, 0.44f, 0.15f, 1f), 0.02f, 0.25f);
-
-            // Rustic curved wooden split-rail fence along foreground (-55° to +55°)
-            int posts = 11;
-            Vector3 prevTop = Vector3.zero;
-            for (int i = 0; i < posts; i++)
-            {
-                float angle = Mathf.Lerp(-55f, 55f, (float)i / (posts - 1)) * Mathf.Deg2Rad;
-                float r = 7.4f;
-                Vector3 pos = new Vector3(Mathf.Sin(angle) * r, 0.45f, Mathf.Cos(angle) * r);
-                CreateNoColliderProp(PrimitiveType.Cube, $"FencePost_{i}", parent, pos, new Vector3(0.14f, 1.15f, 0.14f),
-                    new Vector3(0f, angle * Mathf.Rad2Deg, 0f), fenceWood);
-
-                if (i > 0)
-                {
-                    Vector3 mid = (prevTop + pos) * 0.5f;
-                    float len = Vector3.Distance(prevTop, pos);
-                    Quaternion rot = Quaternion.LookRotation((pos - prevTop).normalized, Vector3.up);
-                    GameObject rail1 = CreateNoColliderProp(PrimitiveType.Cube, $"FenceRailA_{i}", parent,
-                        mid + Vector3.up * 0.28f, new Vector3(0.08f, 0.09f, len), rot.eulerAngles, fenceWood);
-                    CreateNoColliderProp(PrimitiveType.Cube, $"FenceRailB_{i}", parent,
-                        mid - Vector3.up * 0.10f, new Vector3(0.08f, 0.09f, len), rot.eulerAngles, fenceWood);
-                    rail1.transform.rotation = rot;
-                }
-                prevTop = pos;
-            }
-
-            // Golden round hay bales across the field
-            Vector3[] balePositions =
-            {
-                new Vector3(-7.8f, 0.55f, 12.5f),
-                new Vector3(-5.2f, 0.55f, 16.0f),
-                new Vector3(6.8f, 0.55f, 13.8f),
-                new Vector3(9.5f, 0.55f, 17.2f)
-            };
-            for (int i = 0; i < balePositions.Length; i++)
-            {
-                CreateNoColliderProp(PrimitiveType.Cylinder, $"HayBale_{i}", parent,
-                    balePositions[i], new Vector3(1.5f, 0.85f, 1.5f), new Vector3(90f, i * 32f + 15f, 0f), hayGold);
-            }
-
-            // Low hedgerow bushes on far edges
-            CreateNoColliderProp(PrimitiveType.Sphere, "HedgeLeft", parent, new Vector3(-8.5f, 0.6f, 8.5f), new Vector3(3.2f, 1.5f, 2.4f), Vector3.zero, bushGreen);
-            CreateNoColliderProp(PrimitiveType.Sphere, "HedgeRight", parent, new Vector3(8.5f, 0.6f, 8.5f), new Vector3(3.4f, 1.6f, 2.4f), Vector3.zero, bushGreen);
-        }
-
-        private void BuildForestForegroundProps(Transform parent)
-        {
-            Material barkWood = CreateLitMat(new Color(0.32f, 0.20f, 0.11f, 1f), 0.03f, 0.24f);
-            Material pineDark = CreateLitMat(new Color(0.11f, 0.30f, 0.14f, 1f), 0.02f, 0.26f);
-            Material pineMid = CreateLitMat(new Color(0.16f, 0.40f, 0.18f, 1f), 0.02f, 0.28f);
-            Material towerWood = CreateLitMat(new Color(0.45f, 0.28f, 0.14f, 1f), 0.04f, 0.32f);
-
-            // Stylized multi-tiered alpine pines framing Left & Right of the clearing (center sky clear!)
-            float[] treeAngles = { -62f, -52f, -42f, -34f, 34f, 44f, 54f, 64f };
-            for (int i = 0; i < treeAngles.Length; i++)
-            {
-                float rad = treeAngles[i] * Mathf.Deg2Rad;
-                float dist = 10.5f + (i % 3) * 3.2f;
-                float scale = 0.9f + (i % 3) * 0.28f;
-                Vector3 basePos = new Vector3(Mathf.Sin(rad) * dist, 0f, Mathf.Cos(rad) * dist);
-
-                GameObject tree = new GameObject($"AlpinePine_{i}");
-                tree.transform.SetParent(parent, false);
-                tree.transform.position = basePos;
-
-                CreateNoColliderProp(PrimitiveType.Cylinder, "Trunk", tree.transform,
-                    new Vector3(0f, 1.2f * scale, 0f), new Vector3(0.42f * scale, 1.2f * scale, 0.42f * scale), Vector3.zero, barkWood);
-                CreateNoColliderProp(PrimitiveType.Sphere, "FoliageLow", tree.transform,
-                    new Vector3(0f, 2.4f * scale, 0f), new Vector3(2.8f * scale, 2.0f * scale, 2.8f * scale), Vector3.zero, pineDark);
-                CreateNoColliderProp(PrimitiveType.Sphere, "FoliageMid", tree.transform,
-                    new Vector3(0f, 3.8f * scale, 0f), new Vector3(2.1f * scale, 1.8f * scale, 2.1f * scale), Vector3.zero, pineMid);
-                CreateNoColliderProp(PrimitiveType.Sphere, "FoliageTop", tree.transform,
-                    new Vector3(0f, 5.0f * scale, 0f), new Vector3(1.2f * scale, 1.4f * scale, 1.2f * scale), Vector3.zero, pineMid);
-
-                _swayingProps.Add(tree.transform);
-            }
-
-            // Rustic wooden hunting watchtower ("Mirador") on right edge of clearing
-            GameObject tower = new GameObject("HuntingWatchtower");
-            tower.transform.SetParent(parent, false);
-            tower.transform.position = new Vector3(8.2f, 0f, 12.2f);
-            tower.transform.rotation = Quaternion.Euler(0f, -28f, 0f);
-
-            float[] legOffsets = { -0.75f, 0.75f };
-            foreach (float lx in legOffsets)
-            {
-                foreach (float lz in legOffsets)
-                {
-                    CreateNoColliderProp(PrimitiveType.Cube, "Leg", tower.transform,
-                        new Vector3(lx, 1.9f, lz), new Vector3(0.18f, 3.8f, 0.18f), Vector3.zero, towerWood);
-                }
-            }
-            // Platform, cabin railing & pitched roof
-            CreateNoColliderProp(PrimitiveType.Cube, "Deck", tower.transform, new Vector3(0f, 3.7f, 0f), new Vector3(2.1f, 0.18f, 2.1f), Vector3.zero, towerWood);
-            CreateNoColliderProp(PrimitiveType.Cube, "WallBack", tower.transform, new Vector3(0f, 4.3f, 0.9f), new Vector3(1.9f, 1.1f, 0.14f), Vector3.zero, towerWood);
-            CreateNoColliderProp(PrimitiveType.Cube, "WallFront", tower.transform, new Vector3(0f, 4.2f, -0.9f), new Vector3(1.9f, 0.9f, 0.14f), Vector3.zero, towerWood);
-            CreateNoColliderProp(PrimitiveType.Cube, "Roof", tower.transform, new Vector3(0f, 5.5f, 0f), new Vector3(2.5f, 0.18f, 2.5f), new Vector3(8f, 0f, 0f), barkWood);
-        }
-
-        private GameObject CreateNoColliderProp(PrimitiveType type, string name, Transform parent, Vector3 localPos, Vector3 localScale, Vector3 localEuler, Material mat)
-        {
-            GameObject go = GameObject.CreatePrimitive(type);
-            go.name = name;
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = localPos;
-            go.transform.localScale = localScale;
-            go.transform.localRotation = Quaternion.Euler(localEuler);
-            Collider col = go.GetComponent<Collider>();
-            if (col != null) Destroy(col);
-            AssignMat(go, mat);
-            return go;
-        }
-
-        private Material CreateLitMat(Color color, float metallic, float smoothness)
-        {
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            Material m = new Material(shader);
-            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", color);
-            else if (m.HasProperty("_Color")) m.SetColor("_Color", color);
-            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metallic);
-            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
-            _runtimeMaterials.Add(m);
-            return m;
-        }
-
-        private static void AssignMat(GameObject go, Material mat)
-        {
-            MeshRenderer mr = go.GetComponent<MeshRenderer>();
-            if (mr != null)
-            {
-                mr.sharedMaterial = mat;
-                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                mr.receiveShadows = false;
-            }
         }
 
         private static void EnableMotionSensorsIfPresent()
@@ -1144,6 +908,25 @@ namespace ARLaserTag.DuckHunt
             return true;
         }
 
+        private static void EnableInstancingOnWorld(GameObject worldRoot)
+        {
+            if (worldRoot == null) return;
+            HashSet<Material> seen = new HashSet<Material>();
+            foreach (Renderer r in worldRoot.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r == null) continue;
+                Material[] mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    Material m = mats[i];
+                    if (m != null && seen.Add(m) && !m.enableInstancing)
+                    {
+                        m.enableInstancing = true;
+                    }
+                }
+            }
+        }
+
         private void CacheSwayBaseRotations()
         {
             _swayBaseRotations.Clear();
@@ -1157,8 +940,6 @@ namespace ARLaserTag.DuckHunt
         {
             _swayingProps.Clear();
             _swayBaseRotations.Clear();
-            _policeLights.Clear();
-            _policeBeacons.Clear();
             _skyDomeTransform = null;
             if (_scenicWorldRoot != null)
             {

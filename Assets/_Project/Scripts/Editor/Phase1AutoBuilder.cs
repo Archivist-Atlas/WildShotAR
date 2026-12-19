@@ -14,8 +14,8 @@ using ARLaserTag.Player;
 using ARLaserTag.ShootingRange;
 using ARLaserTag.UI;
 using ARLaserTag.Vision;
+using ARLaserTag.VR;
 using ARLaserTag.Weapons;
-using ARLaserTag.ZombieDefense;
 using TMPro;
 using Unity.InferenceEngine;
 using Unity.Netcode;
@@ -72,7 +72,6 @@ namespace ARLaserTag.Editor
         private const string Fields3DTexturesFolder = "Assets/_Project/Art/Fields3D/Textures";
         private const string Lake3DModelsFolder = "Assets/_Project/Art/Lake3D/Models";
         private const string Lake3DTexturesFolder = "Assets/_Project/Art/Lake3D/Textures";
-        private const string Zombie3DFolder = "Assets/_Project/Art/Zombie3D";
         private const string NetworkPrefabsFolder = "Assets/_Project/Prefabs/Network";
         private const string PlayerAvatarPrefabPath = "Assets/_Project/Prefabs/Network/NetworkPlayerAvatar.prefab";
         private const string NetworkPrefabsListPath = "Assets/_Project/Prefabs/Network/DefaultNetworkPrefabs.asset";
@@ -81,7 +80,7 @@ namespace ARLaserTag.Editor
         private const string PersonOnnxPath = "Assets/_Project/ML/yolov8n_person.onnx";
         private const string AppIconPath = "Assets/_Project/Art/UI/AppIcon_ARFPS.png";
         private const string SplashVideoPath = "Assets/_Project/Video/HackOeil.mp4";
-        private const string ApkOutputPath = "Builds/WildShotAR_v105.apk";
+        private const string ApkOutputPath = "Builds/WildShotAR_v106.apk";
 
         [MenuItem("WildShot AR/1. Setup Project & Scene")]
         public static void SetupProjectAndScene()
@@ -625,8 +624,8 @@ namespace ARLaserTag.Editor
             PlayerSettings.companyName = "HackOeil";
             PlayerSettings.productName = "WildShot AR";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.arlasertag.prototype");
-            PlayerSettings.bundleVersion = "1.0.5";
-            PlayerSettings.Android.bundleVersionCode = 38;
+            PlayerSettings.bundleVersion = "1.0.6";
+            PlayerSettings.Android.bundleVersionCode = 39;
 
             // Android API 26 (Android 8.0) supports ARCore + native VibrationEffect
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
@@ -678,20 +677,6 @@ namespace ARLaserTag.Editor
 
             // Set Default Application Icon
             PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { iconTex }, IconKind.Application);
-
-            // Set Legacy + Round Android icons
-            foreach (PlatformIconKind kind in new[] { AndroidPlatformIconKind.Legacy, AndroidPlatformIconKind.Round })
-            {
-                PlatformIcon[] slots = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, kind);
-                if (slots != null && slots.Length > 0)
-                {
-                    for (int i = 0; i < slots.Length; i++)
-                    {
-                        slots[i].SetTexture(iconTex);
-                    }
-                    PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, kind, slots);
-                }
-            }
 
             // Set Android Adaptive Icon (API 26+): full-bleed background + transparent foreground (prevents parallax double-vision)
             const string fgPath = "Assets/_Project/Art/UI/AppIcon_TransparentFg.png";
@@ -894,10 +879,6 @@ namespace ARLaserTag.Editor
             ballTrapGo.transform.SetParent(managersRoot.transform, false);
             BallTrapManager ballTrapManager = ballTrapGo.AddComponent<BallTrapManager>();
 
-            GameObject zombieDefenseGo = new GameObject("ZombieDefenseManager");
-            zombieDefenseGo.transform.SetParent(managersRoot.transform, false);
-            ZombieDefenseManager zombieDefenseManager = zombieDefenseGo.AddComponent<ZombieDefenseManager>();
-
             GameObject shootingRangeGo = new GameObject("ShootingRangeManager");
             shootingRangeGo.transform.SetParent(managersRoot.transform, false);
             ShootingRangeManager shootingRangeManager = shootingRangeGo.AddComponent<ShootingRangeManager>();
@@ -927,6 +908,11 @@ namespace ARLaserTag.Editor
             GameObject settingsManagerGo = new GameObject("SettingsManager");
             settingsManagerGo.transform.SetParent(managersRoot.transform, false);
             SettingsManager settingsManager = settingsManagerGo.AddComponent<SettingsManager>();
+
+            GameObject cardboardVrGo = new GameObject("CardboardVRManager");
+            cardboardVrGo.transform.SetParent(managersRoot.transform, false);
+            CardboardVRRig cardboardVRRig = cardboardVrGo.AddComponent<CardboardVRRig>();
+            CardboardMagnetInput cardboardMagnetInput = cardboardVrGo.AddComponent<CardboardMagnetInput>();
 
             // 6. Wire Manager SerializedFields
             WireSerializedFields(arManager, new Dictionary<string, UnityEngine.Object>
@@ -969,8 +955,6 @@ namespace ARLaserTag.Editor
                 { "environmentController", duckHuntEnvController }
             });
 
-            ConfigureZombieDefenseAssets(zombieDefenseManager, arManager, hapticManager, weaponManager, duckHuntEnvController);
-
             WireSerializedFields(shootingRangeManager, new Dictionary<string, UnityEngine.Object>
             {
                 { "arManager", arManager },
@@ -995,7 +979,6 @@ namespace ARLaserTag.Editor
                 { "detectionManager", detectionManager },
                 { "duckHuntManager", duckHuntManager },
                 { "ballTrapManager", ballTrapManager },
-                { "zombieDefenseManager", zombieDefenseManager },
                 { "shootingRangeManager", shootingRangeManager }
             });
 
@@ -1030,14 +1013,15 @@ namespace ARLaserTag.Editor
                 { "duckHuntManager", duckHuntManager },
                 { "duckHuntEnvironmentController", duckHuntEnvController },
                 { "ballTrapManager", ballTrapManager },
-                { "zombieDefenseManager", zombieDefenseManager },
                 { "shootingRangeManager", shootingRangeManager },
                 { "weaponManager", weaponManager },
                 { "shootingManager", shootingManager },
                 { "uiManager", uiManager },
                 { "hapticManager", hapticManager },
                 { "ambientAudio", ambientAudio },
-                { "settingsManager", settingsManager }
+                { "settingsManager", settingsManager },
+                { "cardboardVRRig", cardboardVRRig },
+                { "cardboardMagnetInput", cardboardMagnetInput }
             });
 
             // 7. Build Harmonized AAA Main Menu + Lobby + Mobile FPS HUD + Publisher Intro Video Splash (HackOeil.mp4)
@@ -1049,177 +1033,6 @@ namespace ARLaserTag.Editor
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             Debug.Log($"[Phase1AutoBuilder] Saved scene to {ScenePath} and registered in Build Settings.");
-        }
-
-        private static void ConfigureZombieDefenseAssets(
-            ZombieDefenseManager zombieManager,
-            ARManager arManager,
-            HapticManager hapticManager,
-            WeaponManager weaponManager,
-            DuckHuntEnvironmentController envController)
-        {
-            string walkPath = $"{Zombie3DFolder}/Zombie_Walk.fbx";
-            string furyPath = $"{Zombie3DFolder}/Zombie_Fury.fbx";
-            string deadPath = $"{Zombie3DFolder}/Zombie_Dead.fbx";
-
-            ConfigureLegacyFbxImporter(walkPath, loopClip: true);
-            ConfigureLegacyFbxImporter(furyPath, loopClip: true);
-            ConfigureLegacyFbxImporter(deadPath, loopClip: false);
-
-            Texture2D diffTex = ConfigureZombieTexture($"{Zombie3DFolder}/Zombie_Diffuse.jpg", isNormal: false);
-            Texture2D normTex = ConfigureZombieTexture($"{Zombie3DFolder}/Zombie_Normal.jpg", isNormal: true);
-
-            GameObject zombiePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(walkPath);
-            AnimationClip walkClip = LoadFirstAnimationClip(walkPath);
-            AnimationClip furyClip = LoadFirstAnimationClip(furyPath);
-            AnimationClip deadClip = LoadFirstAnimationClip(deadPath);
-
-            Material matWalker = CreateOrUpdateZombiePbrMaterial("Mat_Zombie_Walker", diffTex, normTex, Color.white, 0.34f);
-            Material matRunner = CreateOrUpdateZombiePbrMaterial("Mat_Zombie_Runner", diffTex, normTex, new Color(0.82f, 1.0f, 0.78f, 1f), 0.42f);
-            Material matBrute = CreateOrUpdateZombiePbrMaterial("Mat_Zombie_Brute", diffTex, normTex, new Color(0.76f, 0.56f, 0.54f, 1f), 0.38f);
-
-            WireSerializedFields(zombieManager, new Dictionary<string, UnityEngine.Object>
-            {
-                { "arManager", arManager },
-                { "hapticManager", hapticManager },
-                { "weaponManager", weaponManager },
-                { "environmentController", envController },
-                { "zombieModelPrefab", zombiePrefab },
-                { "zombieWalkClip", walkClip },
-                { "zombieFuryClip", furyClip },
-                { "zombieDeadClip", deadClip },
-                { "matZombieWalker", matWalker },
-                { "matZombieRunner", matRunner },
-                { "matZombieBrute", matBrute }
-            });
-
-            float detectedAutoYaw = 0f;
-            if (zombiePrefab != null)
-            {
-                GameObject tempPreview = UnityEngine.Object.Instantiate(zombiePrefab);
-                Animation tempAnim = tempPreview.GetComponent<Animation>();
-                if (tempAnim == null) tempAnim = tempPreview.AddComponent<Animation>();
-                if (walkClip != null)
-                {
-                    tempAnim.AddClip(walkClip, "Walk");
-                    tempAnim.Play("Walk");
-                    tempAnim.Sample();
-                }
-                detectedAutoYaw = ZombieEnemy.DetectSkeletonForwardCorrectionYaw(tempPreview.transform);
-                UnityEngine.Object.DestroyImmediate(tempPreview);
-            }
-
-            // Persist the verified yaw correction directly onto ZombieDefenseManager so 100% of spawned zombies face straight forward!
-            SerializedObject zSo = new SerializedObject(zombieManager);
-            SerializedProperty yawProp = zSo.FindProperty("zombieModelYawOffset");
-            if (yawProp != null) yawProp.floatValue = detectedAutoYaw;
-            zSo.ApplyModifiedPropertiesWithoutUndo();
-            EditorUtility.SetDirty(zombieManager);
-
-            Debug.Log($"[Phase1AutoBuilder] Configured 3D Rigged Zombie Pack (prefab={zombiePrefab != null}, walk={walkClip != null}, fury={furyClip != null}, dead={deadClip != null}, diff={diffTex != null}, norm={normTex != null}, autoYaw={detectedAutoYaw}°).");
-        }
-
-        private static void ConfigureLegacyFbxImporter(string assetPath, bool loopClip)
-        {
-            ModelImporter imp = AssetImporter.GetAtPath(assetPath) as ModelImporter;
-            if (imp == null) return;
-
-            bool changed = false;
-            if (imp.animationType != ModelImporterAnimationType.Legacy)
-            {
-                imp.animationType = ModelImporterAnimationType.Legacy;
-                changed = true;
-            }
-            if (!imp.importAnimation)
-            {
-                imp.importAnimation = true;
-                changed = true;
-            }
-            if (imp.animationWrapMode != (loopClip ? WrapMode.Loop : WrapMode.ClampForever))
-            {
-                imp.animationWrapMode = loopClip ? WrapMode.Loop : WrapMode.ClampForever;
-                changed = true;
-            }
-            if (imp.materialImportMode != ModelImporterMaterialImportMode.None)
-            {
-                imp.materialImportMode = ModelImporterMaterialImportMode.None;
-                changed = true;
-            }
-            if (imp.importNormals != ModelImporterNormals.Calculate)
-            {
-                imp.importNormals = ModelImporterNormals.Calculate;
-                changed = true;
-            }
-            if (imp.importTangents != ModelImporterTangents.CalculateMikk)
-            {
-                imp.importTangents = ModelImporterTangents.CalculateMikk;
-                changed = true;
-            }
-            if (changed) imp.SaveAndReimport();
-        }
-
-        private static AnimationClip LoadFirstAnimationClip(string fbxPath)
-        {
-            UnityEngine.Object[] all = AssetDatabase.LoadAllAssetsAtPath(fbxPath);
-            for (int i = 0; i < all.Length; i++)
-            {
-                if (all[i] is AnimationClip clip && !clip.name.StartsWith("__preview__"))
-                {
-                    return clip;
-                }
-            }
-            return null;
-        }
-
-        private static Texture2D ConfigureZombieTexture(string assetPath, bool isNormal)
-        {
-            TextureImporter imp = AssetImporter.GetAtPath(assetPath) as TextureImporter;
-            if (imp != null)
-            {
-                bool changed = false;
-                TextureImporterType desiredType = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
-                if (imp.textureType != desiredType) { imp.textureType = desiredType; changed = true; }
-                if (imp.maxTextureSize > 1024) { imp.maxTextureSize = 1024; changed = true; }
-                if (changed) imp.SaveAndReimport();
-            }
-            return AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
-        }
-
-        private static Material CreateOrUpdateZombiePbrMaterial(string matName, Texture2D diffTex, Texture2D normTex, Color tint, float smoothness)
-        {
-            string matPath = $"{MaterialsFolder}/{matName}.mat";
-            Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
-            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            if (mat == null)
-            {
-                mat = new Material(urpLit);
-                AssetDatabase.CreateAsset(mat, matPath);
-            }
-            else if (mat.shader != urpLit)
-            {
-                mat.shader = urpLit;
-            }
-
-            if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", diffTex);
-            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", tint);
-            if (mat.HasProperty("_Color")) mat.SetColor("_Color", tint);
-            if (normTex != null && mat.HasProperty("_BumpMap"))
-            {
-                mat.EnableKeyword("_NORMALMAP");
-                mat.SetTexture("_BumpMap", normTex);
-                if (mat.HasProperty("_BumpScale")) mat.SetFloat("_BumpScale", 0.55f);
-            }
-            // Subtle diffuse-driven fill emission so zombie face, torn shirt & jeans stay clearly visible even when backlit!
-            if (diffTex != null && mat.HasProperty("_EmissionMap") && mat.HasProperty("_EmissionColor"))
-            {
-                mat.EnableKeyword("_EMISSION");
-                mat.SetTexture("_EmissionMap", diffTex);
-                mat.SetColor("_EmissionColor", tint * 0.36f);
-            }
-            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
-            if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0.04f);
-            EditorUtility.SetDirty(mat);
-            return mat;
         }
 
         private static void ConfigureDuckHuntManagerAssets(
@@ -1238,16 +1051,9 @@ namespace ARLaserTag.Editor
                 { "realQuackClip", realQuack }
             });
 
-            // Wire panoramic 3D scenic backdrop textures onto DuckHuntEnvironmentController
-            Texture2D lakeTex = LoadScenicTexture($"{EnvArtFolder}/Env_Lake.jpg");
-            Texture2D fieldsTex = LoadScenicTexture($"{EnvArtFolder}/Env_Fields.jpg");
-            Texture2D forestTex = LoadScenicTexture($"{EnvArtFolder}/Env_Forest.jpg");
             WireSerializedFields(envController, new Dictionary<string, UnityEngine.Object>
             {
-                { "arManager", arManager },
-                { "lakePanoramaTexture", lakeTex },
-                { "fieldsPanoramaTexture", fieldsTex },
-                { "forestPanoramaTexture", forestTex }
+                { "arManager", arManager }
             });
 
             // Build & wire 100% 3D Realistic Forest Asset Pack (360° Sky + Slow Clouds + Poly Haven CC0 Vegetation & Conifers!)
@@ -1287,7 +1093,7 @@ namespace ARLaserTag.Editor
                 { "matEyeRedGlow", matEyeRedGlow }
             });
 
-            Debug.Log($"[Phase1AutoBuilder] Configured DuckHuntManager (duck={duckObj != null}, realQuack={realQuack != null}, lake={lakeTex != null}, fields={fieldsTex != null}, forest={forestTex != null}).");
+            Debug.Log($"[Phase1AutoBuilder] Configured DuckHuntManager (duck={duckObj != null}, realQuack={realQuack != null}).");
         }
 
         private static Texture2D LoadScenicTexture(string assetPath)
@@ -1802,8 +1608,7 @@ namespace ARLaserTag.Editor
             GameObject pistolAsset = AssetDatabase.LoadAssetAtPath<GameObject>(PistolObjPath);
             if (pistolAsset == null)
             {
-                Debug.LogWarning($"[Phase1AutoBuilder] {PistolObjPath} not found! Falling back to StylizedBlasterPlaceholder.");
-                weaponRigGo.AddComponent<StylizedBlasterPlaceholder>();
+                Debug.LogWarning($"[Phase1AutoBuilder] {PistolObjPath} not found!");
                 return;
             }
 
@@ -2238,737 +2043,6 @@ namespace ARLaserTag.Editor
             xrOrigin.RequestedTrackingOriginMode = XROrigin.TrackingOriginMode.Device;
 
             return xrOriginGo;
-        }
-
-        private static void BuildMobileHUD(UIManager uiManager, PlayerDetectionManager detectionManager)
-        {
-            TMP_FontAsset font = FindDefaultTMPFont();
-
-            // EventSystem using InputSystemUIInputModule
-            GameObject eventSystemGo = new GameObject("EventSystem");
-            eventSystemGo.AddComponent<EventSystem>();
-            eventSystemGo.AddComponent<InputSystemUIInputModule>();
-
-            // Root Canvas
-            GameObject canvasGo = new GameObject("HUD_Canvas");
-            Canvas canvas = canvasGo.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 10;
-
-            CanvasScaler scaler = canvasGo.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 0.5f;
-
-            canvasGo.AddComponent<GraphicRaycaster>();
-
-            // Safe Area Container
-            GameObject safeAreaGo = CreateUIObject("SafeAreaContainer", canvasGo.transform);
-            StretchFull(safeAreaGo.GetComponent<RectTransform>());
-            safeAreaGo.AddComponent<SafeAreaFitter>();
-
-            // === 1. HUD_Root ===
-            GameObject hudRoot = CreateUIObject("HUD_Root", safeAreaGo.transform);
-            StretchFull(hudRoot.GetComponent<RectTransform>());
-
-            // Full-screen Computer Vision Detection Overlay (rendered behind HUD controls)
-            GameObject detectionOverlayGo = CreateUIObject("DetectionOverlayHUD", hudRoot.transform);
-            StretchFull(detectionOverlayGo.GetComponent<RectTransform>());
-            DetectionOverlayHUD detectionOverlay = detectionOverlayGo.AddComponent<DetectionOverlayHUD>();
-            WireSerializedFields(detectionOverlay, new Dictionary<string, UnityEngine.Object>
-            {
-                { "detectionManager", detectionManager },
-                { "overlayContainer", detectionOverlayGo.GetComponent<RectTransform>() },
-                { "labelFont", font }
-            });
-
-            // Target Lock Status text right above crosshair
-            TMP_Text targetStatusText = CreateTMPText("TargetStatusText", hudRoot.transform, "", 24,
-                TextAlignmentOptions.Center, Color.white, font);
-            targetStatusText.rectTransform.anchorMin = new Vector2(0.25f, 0.56f);
-            targetStatusText.rectTransform.anchorMax = new Vector2(0.75f, 0.64f);
-            targetStatusText.rectTransform.offsetMin = Vector2.zero;
-            targetStatusText.rectTransform.offsetMax = Vector2.zero;
-            targetStatusText.raycastTarget = false;
-            targetStatusText.gameObject.SetActive(false);
-
-            // Full-screen Red Damage Flash Overlay (behind interactive buttons, non-blocking)
-            GameObject damageFlashGo = CreatePanel("DamageFlashOverlay", hudRoot.transform,
-                Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f),
-                Vector2.zero, Vector2.zero, new Color(0.90f, 0.06f, 0.06f, 0f));
-            StretchFull(damageFlashGo.GetComponent<RectTransform>());
-            Image damageFlashImg = damageFlashGo.GetComponent<Image>();
-            damageFlashImg.raycastTarget = false;
-            damageFlashGo.SetActive(false);
-
-            // Center Crosshair (stylized tactical reticle)
-            GameObject crosshairGo = CreateUIObject("Crosshair", hudRoot.transform);
-            RectTransform crosshairRect = crosshairGo.GetComponent<RectTransform>();
-            crosshairRect.anchorMin = new Vector2(0.5f, 0.5f);
-            crosshairRect.anchorMax = new Vector2(0.5f, 0.5f);
-            crosshairRect.sizeDelta = new Vector2(64f, 64f);
-            CreateCrosshairPiece("Dot", crosshairGo.transform, Vector2.zero, new Vector2(8f, 8f), new Color(0f, 0.92f, 1f, 0.95f));
-            CreateCrosshairPiece("Top", crosshairGo.transform, new Vector2(0f, 18f), new Vector2(4f, 14f), Color.white);
-            CreateCrosshairPiece("Bottom", crosshairGo.transform, new Vector2(0f, -18f), new Vector2(4f, 14f), Color.white);
-            CreateCrosshairPiece("Left", crosshairGo.transform, new Vector2(-18f, 0f), new Vector2(14f, 4f), Color.white);
-            CreateCrosshairPiece("Right", crosshairGo.transform, new Vector2(18f, 0f), new Vector2(14f, 4f), Color.white);
-
-            // FPS Hitmarker X around crosshair (flashes on Server-confirmed hit!)
-            GameObject hitmarkerGroup = CreateUIObject("HitmarkerGroup", hudRoot.transform);
-            RectTransform hmRect = hitmarkerGroup.GetComponent<RectTransform>();
-            hmRect.anchorMin = new Vector2(0.5f, 0.5f);
-            hmRect.anchorMax = new Vector2(0.5f, 0.5f);
-            hmRect.sizeDelta = new Vector2(76f, 76f);
-            CreateRotatedCrosshairPiece("HM_TL", hitmarkerGroup.transform, new Vector2(-16f, 16f), new Vector2(20f, 5f), -45f, Color.white);
-            CreateRotatedCrosshairPiece("HM_TR", hitmarkerGroup.transform, new Vector2(16f, 16f), new Vector2(20f, 5f), 45f, Color.white);
-            CreateRotatedCrosshairPiece("HM_BL", hitmarkerGroup.transform, new Vector2(-16f, -16f), new Vector2(20f, 5f), 45f, Color.white);
-            CreateRotatedCrosshairPiece("HM_BR", hitmarkerGroup.transform, new Vector2(16f, -16f), new Vector2(20f, 5f), -45f, Color.white);
-            hitmarkerGroup.SetActive(false);
-
-            // Reload progress bar right under center crosshair
-            GameObject reloadBarContainer = CreatePanel("ReloadProgressContainer", hudRoot.transform,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -64f), new Vector2(260f, 34f), new Color(0.06f, 0.09f, 0.14f, 0.84f));
-            Slider reloadProgressSlider = CreateReloadProgressSlider(reloadBarContainer.transform, font);
-            reloadBarContainer.SetActive(false);
-
-            // Top-Left: Health bar + AR Tracking indicator
-            GameObject topLeft = CreatePanel("TopLeft_Status", hudRoot.transform,
-                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(28f, -24f), new Vector2(460f, 130f), new Color(0.06f, 0.09f, 0.14f, 0.72f));
-
-            Slider healthSlider = CreateHealthSlider(topLeft.transform, font, out TMP_Text healthLabelText, out Image healthFillImage);
-
-            // Duck Hunt Solo Score readout (replaces HealthSlider inside TopLeft_Status when in Solo Duck Hunt)
-            TMP_Text duckScoreText = CreateTMPText("DuckScoreText", topLeft.transform, "SCORE : 0\nRECORD : 0  •  CANARDS : 0", 21,
-                TextAlignmentOptions.Left, new Color(1.0f, 0.90f, 0.35f, 1f), font);
-            duckScoreText.rectTransform.anchorMin = new Vector2(0f, 0.38f);
-            duckScoreText.rectTransform.anchorMax = new Vector2(1f, 0.94f);
-            duckScoreText.rectTransform.offsetMin = new Vector2(20f, 0f);
-            duckScoreText.rectTransform.offsetMax = new Vector2(-16f, 0f);
-            duckScoreText.gameObject.SetActive(false);
-
-            GameObject trackingDotGo = CreateUIObject("TrackingStatusDot", topLeft.transform);
-            RectTransform dotRect = trackingDotGo.GetComponent<RectTransform>();
-            dotRect.anchorMin = new Vector2(0f, 0f);
-            dotRect.anchorMax = new Vector2(0f, 0f);
-            dotRect.pivot = new Vector2(0f, 0f);
-            dotRect.anchoredPosition = new Vector2(20f, 18f);
-            dotRect.sizeDelta = new Vector2(20f, 20f);
-            Image trackingDotImg = trackingDotGo.AddComponent<Image>();
-            trackingDotImg.color = new Color(1f, 0.72f, 0.15f, 1f);
-
-            TMP_Text trackingText = CreateTMPText("TrackingStatusText", topLeft.transform, "AR : En attente", 22,
-                TextAlignmentOptions.Left, Color.white, font);
-            RectTransform trackRect = trackingText.rectTransform;
-            trackRect.anchorMin = new Vector2(0f, 0f);
-            trackRect.anchorMax = new Vector2(1f, 0f);
-            trackRect.pivot = new Vector2(0f, 0f);
-            trackRect.anchoredPosition = new Vector2(52f, 12f);
-            trackRect.sizeDelta = new Vector2(-64f, 32f);
-
-            // Top-Right: Network badge, Alive Players, Calibrate AR & Pause buttons
-            GameObject topRight = CreatePanel("TopRight_Info", hudRoot.transform,
-                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-28f, -24f), new Vector2(680f, 118f), new Color(0.06f, 0.09f, 0.14f, 0.74f));
-
-            TMP_Text networkText = CreateTMPText("NetworkStatusText", topRight.transform, "HORS LIGNE", 19,
-                TextAlignmentOptions.Left, new Color(0.45f, 0.9f, 1f, 1f), font);
-            networkText.rectTransform.anchorMin = new Vector2(0f, 0.52f);
-            networkText.rectTransform.anchorMax = new Vector2(0.56f, 0.96f);
-            networkText.rectTransform.offsetMin = new Vector2(16f, 0f);
-            networkText.rectTransform.offsetMax = Vector2.zero;
-
-            TMP_Text aliveText = CreateTMPText("AlivePlayersText", topRight.transform, "JOUEURS : 1", 22,
-                TextAlignmentOptions.Left, Color.white, font);
-            aliveText.rectTransform.anchorMin = new Vector2(0f, 0.06f);
-            aliveText.rectTransform.anchorMax = new Vector2(0.56f, 0.50f);
-            aliveText.rectTransform.offsetMin = new Vector2(16f, 0f);
-            aliveText.rectTransform.offsetMax = Vector2.zero;
-
-            Button calibrateArButton = CreateStyledButton("CalibrateArButton", topRight.transform, "CALIBRER AR",
-                new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-                new Vector2(-146f, 0f), new Vector2(148f, 70f),
-                new Color(0.10f, 0.62f, 0.78f, 0.95f), 19, font);
-
-            Button pauseButton = CreateStyledButton("PauseButton", topRight.transform, "PAUSE",
-                new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-                new Vector2(-14f, 0f), new Vector2(120f, 70f),
-                new Color(0.22f, 0.28f, 0.36f, 0.95f), 22, font);
-
-            // Top-Center Calibration / Status Toast Banner
-            TMP_Text calibrationToastText = CreateTMPText("CalibrationToastText", hudRoot.transform, "", 24,
-                TextAlignmentOptions.Center, new Color(1.0f, 0.92f, 0.45f, 1f), font);
-            calibrationToastText.rectTransform.anchorMin = new Vector2(0.22f, 0.74f);
-            calibrationToastText.rectTransform.anchorMax = new Vector2(0.78f, 0.85f);
-            calibrationToastText.rectTransform.offsetMin = Vector2.zero;
-            calibrationToastText.rectTransform.offsetMax = Vector2.zero;
-            calibrationToastText.gameObject.SetActive(false);
-
-            // Offscreen Duck Hunt Directional Radar Hint
-            TMP_Text duckRadarHintText = CreateTMPText("DuckRadarHintText", hudRoot.transform, "", 30,
-                TextAlignmentOptions.Center, new Color(1.0f, 0.76f, 0.16f, 1f), font);
-            duckRadarHintText.rectTransform.anchorMin = new Vector2(0.22f, 0.84f);
-            duckRadarHintText.rectTransform.anchorMax = new Vector2(0.78f, 0.94f);
-            duckRadarHintText.rectTransform.offsetMin = Vector2.zero;
-            duckRadarHintText.rectTransform.offsetMax = Vector2.zero;
-            duckRadarHintText.raycastTarget = false;
-            duckRadarHintText.gameObject.SetActive(false);
-
-            // Bottom-Right: FIRE button, RELOAD button, Ammo Readout
-            Button fireButton = CreateStyledButton("FireButton", hudRoot.transform, "FIRE",
-                new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-42f, 42f), new Vector2(210f, 210f),
-                new Color(0.92f, 0.24f, 0.18f, 0.92f), 40, font);
-
-            Button reloadButton = CreateStyledButton("ReloadButton", hudRoot.transform, "RELOAD",
-                new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-280f, 52f), new Vector2(170f, 92f),
-                new Color(0.12f, 0.58f, 0.86f, 0.92f), 28, font);
-
-            GameObject ammoPanel = CreatePanel("AmmoPanel", hudRoot.transform,
-                new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-280f, 162f), new Vector2(260f, 102f), new Color(0.06f, 0.09f, 0.14f, 0.78f));
-
-            TMP_Text weaponNameText = CreateTMPText("WeaponNameText", ammoPanel.transform, "PISTOLET 9MM AR", 18,
-                TextAlignmentOptions.Center, new Color(0.45f, 0.90f, 1f, 1f), font);
-            weaponNameText.rectTransform.anchorMin = new Vector2(0f, 0.62f);
-            weaponNameText.rectTransform.anchorMax = new Vector2(1f, 0.96f);
-            weaponNameText.rectTransform.offsetMin = Vector2.zero;
-            weaponNameText.rectTransform.offsetMax = Vector2.zero;
-
-            TMP_Text ammoText = CreateTMPText("AmmoText", ammoPanel.transform, "12 / 12", 34,
-                TextAlignmentOptions.Center, Color.white, font);
-            ammoText.rectTransform.anchorMin = new Vector2(0f, 0.04f);
-            ammoText.rectTransform.anchorMax = new Vector2(1f, 0.64f);
-            ammoText.rectTransform.offsetMin = Vector2.zero;
-            ammoText.rectTransform.offsetMax = Vector2.zero;
-
-            // === 2. SafetyDisclaimerPanel ===
-            GameObject safetyPanel = CreatePanel("SafetyDisclaimerPanel", safeAreaGo.transform,
-                Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f),
-                Vector2.zero, Vector2.zero, new Color(0.04f, 0.06f, 0.10f, 0.94f));
-            StretchFull(safetyPanel.GetComponent<RectTransform>());
-
-            GameObject safetyCard = CreatePanel("SafetyCard", safetyPanel.transform,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(1080f, 560f), new Color(0.10f, 0.14f, 0.20f, 0.98f));
-
-            TMP_Text safetyTitle = CreateTMPText("Title", safetyCard.transform, "AVERTISSEMENT DE SÉCURITÉ", 40,
-                TextAlignmentOptions.Center, new Color(1f, 0.72f, 0.15f, 1f), font);
-            safetyTitle.rectTransform.anchorMin = new Vector2(0.05f, 0.78f);
-            safetyTitle.rectTransform.anchorMax = new Vector2(0.95f, 0.94f);
-            safetyTitle.rectTransform.offsetMin = Vector2.zero;
-            safetyTitle.rectTransform.offsetMax = Vector2.zero;
-
-            TMP_Text safetyBody = CreateTMPText("Body", safetyCard.transform,
-                "• Jouez uniquement dans un espace privé, dégagé et autorisé.\n" +
-                "• Ne jouez jamais près d'une route, d'escaliers ou d'obstacles dangereux.\n" +
-                "• Restez attentif à votre environnement réel et utilisez PAUSE à tout moment.",
-                28, TextAlignmentOptions.Left, Color.white, font);
-            safetyBody.rectTransform.anchorMin = new Vector2(0.08f, 0.30f);
-            safetyBody.rectTransform.anchorMax = new Vector2(0.92f, 0.74f);
-            safetyBody.rectTransform.offsetMin = Vector2.zero;
-            safetyBody.rectTransform.offsetMax = Vector2.zero;
-
-            Button acceptSafetyButton = CreateStyledButton("AcceptSafetyButton", safetyCard.transform, "J'AI COMPRIS — DÉMARRER",
-                new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 44f), new Vector2(520f, 92f),
-                new Color(0.14f, 0.72f, 0.42f, 1f), 30, font);
-
-            // === 2B. Multiplayer LobbyPanel ===
-            GameObject lobbyPanel = CreatePanel("LobbyPanel", safeAreaGo.transform,
-                Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f),
-                Vector2.zero, Vector2.zero, new Color(0.04f, 0.06f, 0.10f, 0.82f));
-            StretchFull(lobbyPanel.GetComponent<RectTransform>());
-
-            GameObject lobbyCard = CreatePanel("LobbyCard", lobbyPanel.transform,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(1320f, 720f), new Color(0.09f, 0.13f, 0.19f, 0.96f));
-
-            TMP_Text lobbyTitle = CreateTMPText("LobbyTitle", lobbyCard.transform, "AR LASER TAG — MULTIJOUEUR", 38,
-                TextAlignmentOptions.Center, new Color(0.30f, 0.88f, 1f, 1f), font);
-            lobbyTitle.rectTransform.anchorMin = new Vector2(0.05f, 0.86f);
-            lobbyTitle.rectTransform.anchorMax = new Vector2(0.95f, 0.97f);
-            lobbyTitle.rectTransform.offsetMin = Vector2.zero;
-            lobbyTitle.rectTransform.offsetMax = Vector2.zero;
-
-            // Left column: Profile + Create / Solo
-            TMP_Text nameLbl = CreateTMPText("NameLabel", lobbyCard.transform, "VOTRE PSEUDO", 20,
-                TextAlignmentOptions.Left, new Color(0.75f, 0.82f, 0.90f, 1f), font);
-            nameLbl.rectTransform.anchorMin = new Vector2(0.04f, 0.75f);
-            nameLbl.rectTransform.anchorMax = new Vector2(0.46f, 0.82f);
-            nameLbl.rectTransform.offsetMin = Vector2.zero;
-            nameLbl.rectTransform.offsetMax = Vector2.zero;
-
-            TMP_InputField playerNameInput = CreateStyledInputField("PlayerNameInput", lobbyCard.transform, "Joueur_01",
-                new Vector2(0.04f, 0.64f), new Vector2(0.46f, 0.74f), font);
-
-            Button hostGameButton = CreateStyledButton("HostGameButton", lobbyCard.transform, "CRÉER UNE PARTIE (HÔTE)",
-                new Vector2(0.04f, 0.44f), new Vector2(0.46f, 0.59f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, Vector2.zero, new Color(0.14f, 0.72f, 0.42f, 1f), 26, font);
-            hostGameButton.GetComponent<RectTransform>().offsetMin = Vector2.zero;
-            hostGameButton.GetComponent<RectTransform>().offsetMax = Vector2.zero;
-
-            Button soloGameButton = CreateStyledButton("SoloGameButton", lobbyCard.transform, "SOLO : DUCK HUNT AR",
-                new Vector2(0.04f, 0.24f), new Vector2(0.46f, 0.39f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, Vector2.zero, new Color(0.92f, 0.56f, 0.10f, 1f), 26, font);
-            soloGameButton.GetComponent<RectTransform>().offsetMin = Vector2.zero;
-            soloGameButton.GetComponent<RectTransform>().offsetMax = Vector2.zero;
-
-            // Right column: Join by Code/IP + Auto-discovered LAN games
-            TMP_Text codeLbl = CreateTMPText("CodeLabel", lobbyCard.transform, "CODE SESSION (EX: K7M2) OU IP HÔTE", 20,
-                TextAlignmentOptions.Left, new Color(0.75f, 0.82f, 0.90f, 1f), font);
-            codeLbl.rectTransform.anchorMin = new Vector2(0.54f, 0.75f);
-            codeLbl.rectTransform.anchorMax = new Vector2(0.96f, 0.82f);
-            codeLbl.rectTransform.offsetMin = Vector2.zero;
-            codeLbl.rectTransform.offsetMax = Vector2.zero;
-
-            TMP_InputField sessionCodeInput = CreateStyledInputField("SessionCodeInput", lobbyCard.transform, "Code ou IP...",
-                new Vector2(0.54f, 0.64f), new Vector2(0.78f, 0.74f), font);
-
-            Button joinGameButton = CreateStyledButton("JoinGameButton", lobbyCard.transform, "REJOINDRE",
-                new Vector2(0.80f, 0.64f), new Vector2(0.96f, 0.74f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, Vector2.zero, new Color(0.12f, 0.58f, 0.88f, 1f), 24, font);
-            joinGameButton.GetComponent<RectTransform>().offsetMin = Vector2.zero;
-            joinGameButton.GetComponent<RectTransform>().offsetMax = Vector2.zero;
-
-            GameObject lanBox = CreatePanel("DiscoveredLanBox", lobbyCard.transform,
-                new Vector2(0.54f, 0.24f), new Vector2(0.96f, 0.59f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, Vector2.zero, new Color(0.06f, 0.09f, 0.14f, 0.90f));
-            lanBox.GetComponent<RectTransform>().offsetMin = Vector2.zero;
-            lanBox.GetComponent<RectTransform>().offsetMax = Vector2.zero;
-
-            TMP_Text discoveredHeader = CreateTMPText("DiscoveredHeader", lanBox.transform, "PARTIES DÉTECTÉES SUR LE WI-FI", 18,
-                TextAlignmentOptions.Left, new Color(0.45f, 0.90f, 1f, 1f), font);
-            discoveredHeader.rectTransform.anchorMin = new Vector2(0.04f, 0.82f);
-            discoveredHeader.rectTransform.anchorMax = new Vector2(0.96f, 0.96f);
-            discoveredHeader.rectTransform.offsetMin = Vector2.zero;
-            discoveredHeader.rectTransform.offsetMax = Vector2.zero;
-
-            TMP_Text lobbyDiscoveredSessionsText = CreateTMPText("DiscoveredSessionsText", lanBox.transform,
-                "Recherche sur le réseau Wi-Fi...", 20, TextAlignmentOptions.TopLeft, Color.white, font);
-            lobbyDiscoveredSessionsText.rectTransform.anchorMin = new Vector2(0.04f, 0.34f);
-            lobbyDiscoveredSessionsText.rectTransform.anchorMax = new Vector2(0.96f, 0.80f);
-            lobbyDiscoveredSessionsText.rectTransform.offsetMin = Vector2.zero;
-            lobbyDiscoveredSessionsText.rectTransform.offsetMax = Vector2.zero;
-
-            Button quickJoinLanButton = CreateStyledButton("QuickJoinLanButton", lanBox.transform, "REJOINDRE RAPIDE",
-                new Vector2(0.04f, 0.06f), new Vector2(0.96f, 0.30f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, Vector2.zero, new Color(0.95f, 0.55f, 0.10f, 1f), 22, font);
-            quickJoinLanButton.GetComponent<RectTransform>().offsetMin = Vector2.zero;
-            quickJoinLanButton.GetComponent<RectTransform>().offsetMax = Vector2.zero;
-            TMP_Text quickJoinLanButtonText = quickJoinLanButton.GetComponentInChildren<TMP_Text>();
-            quickJoinLanButton.gameObject.SetActive(false);
-
-            TMP_Text lobbyStatusText = CreateTMPText("LobbyStatusText", lobbyCard.transform,
-                "Connectez les smartphones au même Wi-Fi (ou partage de connexion).", 22,
-                TextAlignmentOptions.Center, new Color(0.95f, 0.85f, 0.45f, 1f), font);
-            lobbyStatusText.rectTransform.anchorMin = new Vector2(0.04f, 0.04f);
-            lobbyStatusText.rectTransform.anchorMax = new Vector2(0.96f, 0.18f);
-            lobbyStatusText.rectTransform.offsetMin = Vector2.zero;
-            lobbyStatusText.rectTransform.offsetMax = Vector2.zero;
-
-            lobbyPanel.SetActive(false);
-
-            // === 3. PausePanel (with Connected Players List) ===
-            GameObject pausePanel = CreatePanel("PausePanel", safeAreaGo.transform,
-                Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f),
-                Vector2.zero, Vector2.zero, new Color(0.04f, 0.06f, 0.10f, 0.86f));
-            StretchFull(pausePanel.GetComponent<RectTransform>());
-
-            GameObject pauseCard = CreatePanel("PauseCard", pausePanel.transform,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(960f, 560f), new Color(0.10f, 0.14f, 0.20f, 0.98f));
-
-            TMP_Text pauseTitle = CreateTMPText("PauseTitle", pauseCard.transform, "PAUSE & JOUEURS CONNECTÉS", 34,
-                TextAlignmentOptions.Center, Color.white, font);
-            pauseTitle.rectTransform.anchorMin = new Vector2(0.05f, 0.84f);
-            pauseTitle.rectTransform.anchorMax = new Vector2(0.95f, 0.96f);
-            pauseTitle.rectTransform.offsetMin = Vector2.zero;
-            pauseTitle.rectTransform.offsetMax = Vector2.zero;
-
-            // Left side of pause card: Live player list
-            GameObject playersBox = CreatePanel("PausePlayersBox", pauseCard.transform,
-                new Vector2(0.04f, 0.10f), new Vector2(0.52f, 0.80f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, Vector2.zero, new Color(0.06f, 0.09f, 0.14f, 0.92f));
-            playersBox.GetComponent<RectTransform>().offsetMin = Vector2.zero;
-            playersBox.GetComponent<RectTransform>().offsetMax = Vector2.zero;
-
-            TMP_Text pausePlayersListText = CreateTMPText("PausePlayersListText", playersBox.transform,
-                "• Joueur 1", 22, TextAlignmentOptions.TopLeft, Color.white, font);
-            pausePlayersListText.rectTransform.anchorMin = new Vector2(0.05f, 0.05f);
-            pausePlayersListText.rectTransform.anchorMax = new Vector2(0.95f, 0.95f);
-            pausePlayersListText.rectTransform.offsetMin = Vector2.zero;
-            pausePlayersListText.rectTransform.offsetMax = Vector2.zero;
-
-            // Right side of pause card: Action buttons
-            Button resumeButton = CreateStyledButton("ResumeButton", pauseCard.transform, "REPRENDRE",
-                new Vector2(0.56f, 0.60f), new Vector2(0.96f, 0.78f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, Vector2.zero, new Color(0.14f, 0.72f, 0.42f, 1f), 26, font);
-            resumeButton.GetComponent<RectTransform>().offsetMin = Vector2.zero;
-            resumeButton.GetComponent<RectTransform>().offsetMax = Vector2.zero;
-
-            Button resetARButton = CreateStyledButton("ResetARButton", pauseCard.transform, "RÉINITIALISER AR",
-                new Vector2(0.56f, 0.36f), new Vector2(0.96f, 0.54f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, Vector2.zero, new Color(0.16f, 0.52f, 0.85f, 1f), 24, font);
-            resetARButton.GetComponent<RectTransform>().offsetMin = Vector2.zero;
-            resetARButton.GetComponent<RectTransform>().offsetMax = Vector2.zero;
-
-            Button leaveMatchButton = CreateStyledButton("LeaveMatchButton", pauseCard.transform, "QUITTER VERS LOBBY",
-                new Vector2(0.56f, 0.12f), new Vector2(0.96f, 0.30f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, Vector2.zero, new Color(0.82f, 0.22f, 0.22f, 1f), 24, font);
-            leaveMatchButton.GetComponent<RectTransform>().offsetMin = Vector2.zero;
-            leaveMatchButton.GetComponent<RectTransform>().offsetMax = Vector2.zero;
-
-            pausePanel.SetActive(false);
-
-            // === 3B. Eliminated Banner Panel (shown over HUD when local player reaches 0 HP) ===
-            GameObject eliminatedPanel = CreatePanel("EliminatedBannerPanel", safeAreaGo.transform,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 0f), new Vector2(820f, 190f), new Color(0.45f, 0.05f, 0.06f, 0.90f));
-            TMP_Text eliminatedDetailsText = CreateTMPText("EliminatedDetailsText", eliminatedPanel.transform,
-                "VOUS AVEZ ÉTÉ ÉLIMINÉ", 32, TextAlignmentOptions.Center, Color.white, font);
-            StretchFull(eliminatedDetailsText.rectTransform);
-            eliminatedPanel.SetActive(false);
-
-            // === 3C. Match End / Victory Panel ===
-            GameObject matchEndPanel = CreatePanel("MatchEndPanel", safeAreaGo.transform,
-                Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f),
-                Vector2.zero, Vector2.zero, new Color(0.03f, 0.05f, 0.09f, 0.90f));
-            StretchFull(matchEndPanel.GetComponent<RectTransform>());
-
-            GameObject matchCard = CreatePanel("MatchEndCard", matchEndPanel.transform,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(1020f, 600f), new Color(0.09f, 0.13f, 0.20f, 0.98f));
-
-            TMP_Text matchEndWinnerText = CreateTMPText("MatchEndWinnerText", matchCard.transform, "VICTOIRE !", 42,
-                TextAlignmentOptions.Center, new Color(1.0f, 0.80f, 0.20f, 1f), font);
-            matchEndWinnerText.rectTransform.anchorMin = new Vector2(0.05f, 0.80f);
-            matchEndWinnerText.rectTransform.anchorMax = new Vector2(0.95f, 0.95f);
-            matchEndWinnerText.rectTransform.offsetMin = Vector2.zero;
-            matchEndWinnerText.rectTransform.offsetMax = Vector2.zero;
-
-            GameObject scoreBox = CreatePanel("ScoreboardBox", matchCard.transform,
-                new Vector2(0.06f, 0.26f), new Vector2(0.94f, 0.76f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, Vector2.zero, new Color(0.05f, 0.08f, 0.13f, 0.95f));
-            scoreBox.GetComponent<RectTransform>().offsetMin = Vector2.zero;
-            scoreBox.GetComponent<RectTransform>().offsetMax = Vector2.zero;
-
-            TMP_Text matchEndScoreboardText = CreateTMPText("MatchEndScoreboardText", scoreBox.transform, "", 24,
-                TextAlignmentOptions.TopLeft, Color.white, font);
-            matchEndScoreboardText.rectTransform.anchorMin = new Vector2(0.04f, 0.06f);
-            matchEndScoreboardText.rectTransform.anchorMax = new Vector2(0.96f, 0.94f);
-            matchEndScoreboardText.rectTransform.offsetMin = Vector2.zero;
-            matchEndScoreboardText.rectTransform.offsetMax = Vector2.zero;
-
-            Button restartRoundButton = CreateStyledButton("RestartRoundButton", matchCard.transform, "NOUVELLE MANCHE",
-                new Vector2(0.08f, 0.06f), new Vector2(0.48f, 0.20f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, Vector2.zero, new Color(0.14f, 0.72f, 0.42f, 1f), 28, font);
-            restartRoundButton.GetComponent<RectTransform>().offsetMin = Vector2.zero;
-            restartRoundButton.GetComponent<RectTransform>().offsetMax = Vector2.zero;
-            TMP_Text restartRoundButtonText = restartRoundButton.GetComponentInChildren<TMP_Text>();
-
-            Button matchEndLobbyButton = CreateStyledButton("MatchEndLobbyButton", matchCard.transform, "RETOUR LOBBY",
-                new Vector2(0.52f, 0.06f), new Vector2(0.92f, 0.20f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, Vector2.zero, new Color(0.24f, 0.30f, 0.40f, 1f), 26, font);
-            matchEndLobbyButton.GetComponent<RectTransform>().offsetMin = Vector2.zero;
-            matchEndLobbyButton.GetComponent<RectTransform>().offsetMax = Vector2.zero;
-
-            matchEndPanel.SetActive(false);
-
-            // === 4. ErrorOverlayPanel ===
-            GameObject errorPanel = CreatePanel("ErrorOverlayPanel", safeAreaGo.transform,
-                Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f),
-                Vector2.zero, Vector2.zero, new Color(0.14f, 0.04f, 0.05f, 0.95f));
-            StretchFull(errorPanel.GetComponent<RectTransform>());
-
-            TMP_Text errorText = CreateTMPText("ErrorMessageText", errorPanel.transform,
-                "Erreur AR", 32, TextAlignmentOptions.Center, Color.white, font);
-            errorText.rectTransform.anchorMin = new Vector2(0.1f, 0.25f);
-            errorText.rectTransform.anchorMax = new Vector2(0.9f, 0.75f);
-            errorText.rectTransform.offsetMin = Vector2.zero;
-            errorText.rectTransform.offsetMax = Vector2.zero;
-            errorPanel.SetActive(false);
-
-            // Wire everything onto UIManager
-            WireSerializedFields(uiManager, new Dictionary<string, UnityEngine.Object>
-            {
-                { "hudRoot", hudRoot },
-                { "safetyDisclaimerPanel", safetyPanel },
-                { "lobbyPanel", lobbyPanel },
-                { "pausePanel", pausePanel },
-                { "errorOverlayPanel", errorPanel },
-                { "eliminatedBannerPanel", eliminatedPanel },
-                { "matchEndPanel", matchEndPanel },
-                { "playerNameInput", playerNameInput },
-                { "sessionCodeInput", sessionCodeInput },
-                { "hostGameButton", hostGameButton },
-                { "joinGameButton", joinGameButton },
-                { "soloGameButton", soloGameButton },
-                { "quickJoinLanButton", quickJoinLanButton },
-                { "quickJoinLanButtonText", quickJoinLanButtonText },
-                { "lobbyStatusText", lobbyStatusText },
-                { "lobbyDiscoveredSessionsText", lobbyDiscoveredSessionsText },
-                { "fireButton", fireButton },
-                { "reloadButton", reloadButton },
-                { "pauseButton", pauseButton },
-                { "calibrateArButton", calibrateArButton },
-                { "acceptSafetyButton", acceptSafetyButton },
-                { "resumeButton", resumeButton },
-                { "resetARButton", resetARButton },
-                { "leaveMatchButton", leaveMatchButton },
-                { "restartRoundButton", restartRoundButton },
-                { "matchEndLobbyButton", matchEndLobbyButton },
-                { "weaponNameText", weaponNameText },
-                { "ammoText", ammoText },
-                { "trackingStatusText", trackingText },
-                { "networkStatusText", networkText },
-                { "alivePlayersText", aliveText },
-                { "pausePlayersListText", pausePlayersListText },
-                { "calibrationToastText", calibrationToastText },
-                { "targetStatusText", targetStatusText },
-                { "healthLabelText", healthLabelText },
-                { "eliminatedDetailsText", eliminatedDetailsText },
-                { "matchEndWinnerText", matchEndWinnerText },
-                { "matchEndScoreboardText", matchEndScoreboardText },
-                { "restartRoundButtonText", restartRoundButtonText },
-                { "duckScoreText", duckScoreText },
-                { "duckRadarHintText", duckRadarHintText },
-                { "errorMessageText", errorText },
-                { "healthSlider", healthSlider },
-                { "healthFillImage", healthFillImage },
-                { "damageFlashOverlay", damageFlashImg },
-                { "hitmarkerGroup", hitmarkerGroup },
-                { "reloadProgressContainer", reloadBarContainer },
-                { "reloadProgressSlider", reloadProgressSlider },
-                { "crosshairTransform", crosshairRect },
-                { "trackingStatusDot", trackingDotImg }
-            });
-        }
-
-        private static TMP_InputField CreateStyledInputField(
-            string name, Transform parent, string placeholder, Vector2 anchorMin, Vector2 anchorMax, TMP_FontAsset font)
-        {
-            GameObject go = CreatePanel(name, parent, anchorMin, anchorMax, new Vector2(0.5f, 0.5f),
-                Vector2.zero, Vector2.zero, new Color(0.05f, 0.08f, 0.12f, 0.98f));
-            RectTransform rt = go.GetComponent<RectTransform>();
-            rt.offsetMin = Vector2.zero;
-            rt.offsetMax = Vector2.zero;
-
-            GameObject textArea = CreateUIObject("Text Area", go.transform);
-            RectTransform areaRt = textArea.GetComponent<RectTransform>();
-            areaRt.anchorMin = Vector2.zero;
-            areaRt.anchorMax = Vector2.one;
-            areaRt.offsetMin = new Vector2(14f, 6f);
-            areaRt.offsetMax = new Vector2(-14f, -6f);
-            textArea.AddComponent<RectMask2D>();
-
-            TMP_Text placeholderText = CreateTMPText("Placeholder", textArea.transform, placeholder, 24,
-                TextAlignmentOptions.Left, new Color(0.50f, 0.58f, 0.68f, 0.85f), font);
-            StretchFull(placeholderText.rectTransform);
-
-            TMP_Text valueText = CreateTMPText("Text", textArea.transform, "", 24,
-                TextAlignmentOptions.Left, Color.white, font);
-            StretchFull(valueText.rectTransform);
-
-            TMP_InputField input = go.AddComponent<TMP_InputField>();
-            input.targetGraphic = go.GetComponent<Image>();
-            input.textViewport = areaRt;
-            input.textComponent = valueText;
-            input.placeholder = placeholderText;
-            input.fontAsset = font;
-            input.pointSize = 24;
-            input.caretColor = Color.white;
-            return input;
-        }
-
-        private static Slider CreateReloadProgressSlider(Transform parent, TMP_FontAsset font)
-        {
-            GameObject sliderGo = CreateUIObject("ReloadProgressSlider", parent);
-            RectTransform rect = sliderGo.GetComponent<RectTransform>();
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = new Vector2(6f, 6f);
-            rect.offsetMax = new Vector2(-6f, -6f);
-
-            GameObject bgGo = CreateUIObject("Background", sliderGo.transform);
-            StretchFull(bgGo.GetComponent<RectTransform>());
-            Image bgImg = bgGo.AddComponent<Image>();
-            bgImg.color = new Color(0.14f, 0.20f, 0.28f, 0.95f);
-
-            GameObject fillArea = CreateUIObject("Fill Area", sliderGo.transform);
-            StretchFull(fillArea.GetComponent<RectTransform>());
-
-            GameObject fillGo = CreateUIObject("Fill", fillArea.transform);
-            StretchFull(fillGo.GetComponent<RectTransform>());
-            Image fillImg = fillGo.AddComponent<Image>();
-            fillImg.color = new Color(0.10f, 0.85f, 1.0f, 1f);
-
-            Slider slider = sliderGo.AddComponent<Slider>();
-            slider.interactable = false;
-            slider.transition = Selectable.Transition.None;
-            slider.fillRect = fillGo.GetComponent<RectTransform>();
-            slider.minValue = 0f;
-            slider.maxValue = 1f;
-            slider.value = 0f;
-
-            TMP_Text lbl = CreateTMPText("ReloadLabel", sliderGo.transform, "RECHARGEMENT", 15,
-                TextAlignmentOptions.Center, Color.white, font);
-            StretchFull(lbl.rectTransform);
-
-            return slider;
-        }
-
-        private static Slider CreateHealthSlider(Transform parent, TMP_FontAsset font, out TMP_Text hpLabel, out Image fillImg)
-        {
-            GameObject sliderGo = CreateUIObject("HealthSlider", parent);
-            RectTransform rect = sliderGo.GetComponent<RectTransform>();
-            rect.anchorMin = new Vector2(0f, 1f);
-            rect.anchorMax = new Vector2(1f, 1f);
-            rect.pivot = new Vector2(0.5f, 1f);
-            rect.anchoredPosition = new Vector2(0f, -18f);
-            rect.sizeDelta = new Vector2(-40f, 38f);
-
-            GameObject bgGo = CreateUIObject("Background", sliderGo.transform);
-            StretchFull(bgGo.GetComponent<RectTransform>());
-            Image bgImg = bgGo.AddComponent<Image>();
-            bgImg.color = new Color(0.18f, 0.22f, 0.28f, 0.95f);
-
-            GameObject fillArea = CreateUIObject("Fill Area", sliderGo.transform);
-            StretchFull(fillArea.GetComponent<RectTransform>());
-
-            GameObject fillGo = CreateUIObject("Fill", fillArea.transform);
-            StretchFull(fillGo.GetComponent<RectTransform>());
-            fillImg = fillGo.AddComponent<Image>();
-            fillImg.color = new Color(0.18f, 0.85f, 0.45f, 1f);
-
-            Slider slider = sliderGo.AddComponent<Slider>();
-            slider.interactable = false;
-            slider.transition = Selectable.Transition.None;
-            slider.fillRect = fillGo.GetComponent<RectTransform>();
-            slider.minValue = 0f;
-            slider.maxValue = 100f;
-            slider.value = 100f;
-
-            hpLabel = CreateTMPText("HPLabel", sliderGo.transform, "PV 100 / 100", 22,
-                TextAlignmentOptions.Center, Color.white, font);
-            StretchFull(hpLabel.rectTransform);
-
-            return slider;
-        }
-
-        private static void CreateRotatedCrosshairPiece(string name, Transform parent, Vector2 pos, Vector2 size, float angleZ, Color color)
-        {
-            GameObject piece = CreateUIObject(name, parent);
-            RectTransform rt = piece.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0.5f, 0.5f);
-            rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = pos;
-            rt.sizeDelta = size;
-            rt.localRotation = Quaternion.Euler(0f, 0f, angleZ);
-            Image img = piece.AddComponent<Image>();
-            img.color = color;
-            img.raycastTarget = false;
-        }
-
-        private static void CreateCrosshairPiece(string name, Transform parent, Vector2 pos, Vector2 size, Color color)
-        {
-            GameObject piece = CreateUIObject(name, parent);
-            RectTransform rt = piece.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0.5f, 0.5f);
-            rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = pos;
-            rt.sizeDelta = size;
-            Image img = piece.AddComponent<Image>();
-            img.color = color;
-            img.raycastTarget = false;
-        }
-
-        private static GameObject CreatePanel(
-            string name,
-            Transform parent,
-            Vector2 anchorMin,
-            Vector2 anchorMax,
-            Vector2 pivot,
-            Vector2 anchoredPos,
-            Vector2 sizeDelta,
-            Color color)
-        {
-            GameObject go = CreateUIObject(name, parent);
-            RectTransform rt = go.GetComponent<RectTransform>();
-            rt.anchorMin = anchorMin;
-            rt.anchorMax = anchorMax;
-            rt.pivot = pivot;
-            rt.anchoredPosition = anchoredPos;
-            rt.sizeDelta = sizeDelta;
-            Image img = go.AddComponent<Image>();
-            img.color = color;
-            return go;
-        }
-
-        private static Button CreateStyledButton(
-            string name,
-            Transform parent,
-            string label,
-            Vector2 anchorMin,
-            Vector2 anchorMax,
-            Vector2 pivot,
-            Vector2 anchoredPos,
-            Vector2 sizeDelta,
-            Color bgColor,
-            float fontSize,
-            TMP_FontAsset font)
-        {
-            GameObject go = CreatePanel(name, parent, anchorMin, anchorMax, pivot, anchoredPos, sizeDelta, bgColor);
-            Button btn = go.AddComponent<Button>();
-            btn.targetGraphic = go.GetComponent<Image>();
-
-            TMP_Text txt = CreateTMPText("Label", go.transform, label, fontSize, TextAlignmentOptions.Center, Color.white, font);
-            StretchFull(txt.rectTransform);
-            txt.raycastTarget = false;
-
-            return btn;
-        }
-
-        private static TMP_Text CreateTMPText(
-            string name,
-            Transform parent,
-            string content,
-            float fontSize,
-            TextAlignmentOptions alignment,
-            Color color,
-            TMP_FontAsset font)
-        {
-            GameObject go = CreateUIObject(name, parent);
-            TextMeshProUGUI tmp = go.AddComponent<TextMeshProUGUI>();
-            tmp.text = content;
-            tmp.fontSize = fontSize;
-            tmp.alignment = alignment;
-            tmp.color = color;
-            tmp.textWrappingMode = TextWrappingModes.Normal;
-            if (font != null)
-            {
-                tmp.font = font;
-            }
-
-            return tmp;
-        }
-
-        private static GameObject CreateUIObject(string name, Transform parent)
-        {
-            GameObject go = new GameObject(name, typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-            return go;
-        }
-
-        private static void StretchFull(RectTransform rt)
-        {
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = Vector2.zero;
-            rt.offsetMax = Vector2.zero;
         }
 
         private static TMP_FontAsset FindDefaultTMPFont()
