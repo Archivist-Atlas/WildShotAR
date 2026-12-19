@@ -126,12 +126,12 @@ namespace ARLaserTag.Core
             ["safety_header"] = new[] { "SAFETY & PLAY AREA", "SÉCURITÉ & ZONE DE JEU", "SICHERHEIT & SPIELBEREICH", "SICUREZZA E AREA DI GIOCO", "SEGURIDAD Y ZONA DE JUEGO", "SEGURANÇA E ÁREA DE JOGO" },
             ["safety_body"] = new[]
             {
-                "• Play only in a private, clear and authorized area.\n• Never play near roads, stairs or dangerous obstacles.\n• In Multiplayer AR, never aim at another player's face.\n• Stay aware of your surroundings and use MENU to pause anytime.",
-                "• Jouez uniquement dans un espace privé, dégagé et autorisé.\n• Ne jouez jamais près d'une route, d'escaliers ou d'obstacles.\n• En Multijoueur AR, ne visez jamais le visage des autres joueurs.\n• Restez attentif autour de vous et mettez en pause à tout moment.",
-                "• Spiele nur in einem privaten, freien und erlaubten Bereich.\n• Spiele niemals in der Nähe von Straßen, Treppen oder Hindernissen.\n• Ziele im AR-Mehrspieler niemals auf das Gesicht anderer Spieler.\n• Achte stets auf deine Umgebung und pausiere jederzeit über das Menü.",
-                "• Gioca solo in uno spazio privato, libero e autorizzato.\n• Non giocare mai vicino a strade, scale o ostacoli pericolosi.\n• In Multigiocatore AR, non mirare mai al viso degli altri giocatori.\n• Presta sempre attenzione all'ambiente e metti in pausa dal menu.",
-                "• Juega solo en un espacio privado, despejado y autorizado.\n• Nunca juegues cerca de carreteras, escaleras u obstáculos.\n• En Multijugador AR, nunca apuntes a la cara de otros jugadores.\n• Mantente atento a tu entorno y pausa el juego en cualquier momento.",
-                "• Jogue apenas em um espaço privado, livre e autorizado.\n• Nunca jogue perto de ruas, escadas ou obstáculos perigosos.\n• No Multijogador AR, nunca mire no rosto de outros jogadores.\n• Fique atento ao seu redor e pause o jogo a qualquer momento."
+                "• Play only in a private, clear and authorized area.\n• Never play near roads, stairs or dangerous obstacles.\n• Stay aware of your surroundings and use MENU to pause anytime.",
+                "• Jouez uniquement dans un espace privé, dégagé et autorisé.\n• Ne jouez jamais près d'une route, d'escaliers ou d'obstacles.\n• Restez attentif autour de vous et mettez en pause à tout moment.",
+                "• Spiele nur in einem privaten, freien und erlaubten Bereich.\n• Spiele niemals in der Nähe von Straßen, Treppen oder Hindernissen.\n• Achte stets auf deine Umgebung und pausiere jederzeit über das Menü.",
+                "• Gioca solo in uno spazio privato, libero e autorizzato.\n• Non giocare mai vicino a strade, scale o ostacoli pericolosi.\n• Presta sempre attenzione all'ambiente e metti in pausa dal menu.",
+                "• Juega solo en un espacio privado, despejado y autorizado.\n• Nunca juegues cerca de carreteras, escaleras u obstáculos.\n• Mantente atento a tu entorno y pausa el juego en cualquier momento.",
+                "• Jogue apenas em um espaço privado, livre e autorizado.\n• Nunca jogue perto de ruas, escadas ou obstáculos perigosos.\n• Fique atento ao seu redor e pause o jogo a qualquer momento."
             },
             ["safety_accept"] = new[] { "I understand", "J'ai compris", "Verstanden", "Ho capito", "Entendido", "Entendi" },
 

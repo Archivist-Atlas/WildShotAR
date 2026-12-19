@@ -646,7 +646,6 @@ namespace ARLaserTag.Editor
             TMP_Text safetyBody = CreateTMP("Body", safetyCard.transform,
                 "• Jouez uniquement dans un espace privé, dégagé et autorisé.\n" +
                 "• Ne jouez jamais près d'une route, d'escaliers ou d'obstacles.\n" +
-                "• En Multijoueur AR, ne visez jamais le visage des autres joueurs.\n" +
                 "• Restez attentif autour de vous et mettez en pause à tout moment.",
                 38, TextAlignmentOptions.Left, new Color(0.95f, 0.98f, 1f, 1f), font, FontStyles.Bold);
             safetyBody.rectTransform.anchorMin = new Vector2(0.06f, 0.24f);

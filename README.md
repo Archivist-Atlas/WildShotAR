@@ -48,7 +48,7 @@
 - **Stand de Tir Tactique** : choisissez votre arme directement sur le comptoir (pistolet `9MM`, fusil `12G`, `UZI`, `AK-47`), déplacez la cible à **`PRÈS`**, **`5M`**, **`10M`**, **`25M`** ou **`50M`**, observez les impacts persistants et testez le sélecteur **SEMI / AUTO**.
 
 ### Multijoueur Wi-Fi / LAN
-- **Laser Tag AR** : affrontement en temps réel dans votre environnement physique grâce à la caméra arrière, ARCore, un calibrage spatial partagé et la détection de personnes **YOLOv8n** (`640×640`, backend CPU Burst via Unity Inference Engine) permettant de valider les tirs sur le torse tout en excluant la zone du visage et en bloquant les tirs derrière les murs.
+- **Laser Tag AR** : affrontement en temps réel dans votre environnement physique grâce à la caméra arrière, ARCore, un calibrage spatial partagé et la détection de personnes **YOLOv8n** (`640×640`, backend CPU Burst via Unity Inference Engine) permettant de valider les tirs sur la silhouette des joueurs (tête et corps) tout en bloquant les tirs derrière les murs.
 - **Duck Hunt 3D Multijoueur** : parties synchronisées entre joueurs dans les décors 3D (`180°` ou `360°`, choix de l'environnement par l'hôte) avec score compétitif en temps réel.
 
 ---
@@ -128,5 +128,4 @@ WildShotAR/
 
 - Jouez uniquement dans des **espaces privés ou zones sécurisées**, dégagés de tout obstacle et loin de la circulation.
 - Un **avertissement de sécurité** s'affiche au lancement de l'application.
-- En mode Laser Tag AR, la **zone haute de la silhouette (tête/visage)** est automatiquement exclue du verrouillage de tir.
 - Toutes les armes et mécaniques sont strictement fictives et dédiées au jeu.

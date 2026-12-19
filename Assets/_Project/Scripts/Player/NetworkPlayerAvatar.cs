@@ -255,11 +255,13 @@ namespace ARLaserTag.Player
                 return;
             }
 
-            // Authoritative geometric ray-to-torso check in Shared Arena Space
+            // Authoritative geometric ray-to-body-segment check (head + torso) in Shared Arena Space
             Vector3 dir = sharedRayDir.sqrMagnitude > 0.0001f ? sharedRayDir.normalized : Vector3.forward;
-            Vector3 targetTorsoShared = target.SharedPosition.Value + Vector3.down * 0.42f;
-            Vector3 toTarget = targetTorsoShared - sharedRayOrigin;
-            float alongRay = Vector3.Dot(toTarget, dir);
+            Vector3 targetPos = target.SharedPosition.Value;
+            Vector3 segBottom = targetPos + Vector3.down * 0.78f;
+            Vector3 segTop = targetPos + Vector3.up * 0.34f;
+            Vector3 toTargetCenter = (segBottom + segTop) * 0.5f - sharedRayOrigin;
+            float alongRay = Vector3.Dot(toTargetCenter, dir);
 
             if (alongRay < 0.20f || alongRay > ServerMaxShotRange)
             {
@@ -268,12 +270,16 @@ namespace ARLaserTag.Player
             }
 
             Vector3 closestOnRay = sharedRayOrigin + dir * alongRay;
-            float missDist = Vector3.Distance(closestOnRay, targetTorsoShared);
+            float clampedY = Mathf.Clamp(closestOnRay.y, segBottom.y, segTop.y);
+            Vector3 closestOnBody = new Vector3(targetPos.x, clampedY, targetPos.z);
+            float missDist = Vector3.Distance(closestOnRay, closestOnBody);
             if (missDist > ServerMaxRayMissRadius)
             {
-                Debug.Log($"[CombatServer] Rejected shot: ray missed torso by {missDist:F2}m (max {ServerMaxRayMissRadius}m).");
+                Debug.Log($"[CombatServer] Rejected shot: ray missed target body by {missDist:F2}m (max {ServerMaxRayMissRadius}m).");
                 return;
             }
+
+            Vector3 targetTorsoShared = closestOnBody;
 
             // Validated! Apply authoritative damage
             int damage = Mathf.Clamp(requestedDamage, 1, 35);
@@ -567,11 +573,11 @@ namespace ARLaserTag.Player
 
             GameObject torsoHitboxGo = new GameObject("TorsoHitbox");
             torsoHitboxGo.transform.SetParent(_remoteVisualRoot.transform, false);
-            torsoHitboxGo.transform.localPosition = new Vector3(0f, -0.44f, 0f);
+            torsoHitboxGo.transform.localPosition = new Vector3(0f, -0.28f, 0f);
 
             CapsuleCollider capsule = torsoHitboxGo.AddComponent<CapsuleCollider>();
-            capsule.radius = 0.26f;
-            capsule.height = 0.78f;
+            capsule.radius = 0.28f;
+            capsule.height = 1.24f;
             capsule.center = Vector3.zero;
             capsule.isTrigger = false;
 
@@ -581,7 +587,7 @@ namespace ARLaserTag.Player
             GameObject chestRing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             chestRing.name = "TorsoBeacon";
             chestRing.transform.SetParent(torsoHitboxGo.transform, false);
-            chestRing.transform.localPosition = Vector3.zero;
+            chestRing.transform.localPosition = new Vector3(0f, -0.16f, 0f);
             chestRing.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             chestRing.transform.localScale = new Vector3(0.24f, 0.012f, 0.24f);
             Collider ringCol = chestRing.GetComponent<Collider>();

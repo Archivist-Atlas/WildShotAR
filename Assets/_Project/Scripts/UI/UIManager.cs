@@ -959,7 +959,6 @@ namespace ARLaserTag.UI
                     targetStatusText.color = state switch
                     {
                         AimLockState.OpponentTorsoLocked => new Color(1.0f, 0.26f, 0.22f, 1f),
-                        AimLockState.FaceSafetyWarning => new Color(1.0f, 0.68f, 0.12f, 1f),
                         AimLockState.OpponentHiddenBehindCover => new Color(1.0f, 0.80f, 0.25f, 1f),
                         AimLockState.PasserbyIgnored => new Color(0.75f, 0.80f, 0.86f, 0.9f),
                         _ => Color.white
@@ -972,7 +971,6 @@ namespace ARLaserTag.UI
                 Color crossColor = state switch
                 {
                     AimLockState.OpponentTorsoLocked => new Color(1.0f, 0.22f, 0.18f, 1f),
-                    AimLockState.FaceSafetyWarning => new Color(1.0f, 0.62f, 0.08f, 1f),
                     AimLockState.OpponentHiddenBehindCover => new Color(1.0f, 0.82f, 0.20f, 0.85f),
                     AimLockState.PasserbyIgnored => new Color(0.60f, 0.65f, 0.72f, 0.75f),
                     _ => Color.white

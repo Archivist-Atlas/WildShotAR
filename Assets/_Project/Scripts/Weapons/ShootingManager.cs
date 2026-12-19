@@ -17,7 +17,6 @@ namespace ARLaserTag.Weapons
         None = 0,
         PasserbyIgnored = 1,
         OpponentHiddenBehindCover = 2,
-        FaceSafetyWarning = 3,
         OpponentTorsoLocked = 4
     }
 
@@ -35,7 +34,7 @@ namespace ARLaserTag.Weapons
     /// Continuously evaluates the center-screen aim ray against:
     /// 1) Detected 2D person boxes & safe torso zones from PlayerDetectionManager (confirms visual line-of-sight
     ///    so players hidden behind real walls/furniture cannot be hit, and passers-by are ignored!).
-    /// 2) 3D torso-only PlayerHitbox colliders on calibrated remote NetworkPlayerAvatars.
+    /// 2) 3D full-body PlayerHitbox colliders (head + torso) on calibrated remote NetworkPlayerAvatars.
     /// Emits OnLocalHitCandidateFired when FIRE hits a valid opponent (Phase 5 sends this to Server for authoritative validation).
     /// </summary>
     public class ShootingManager : MonoBehaviour
@@ -161,10 +160,6 @@ namespace ARLaserTag.Weapons
                     localPlayer.SubmitShotToServerRpc(shotEval.TargetAvatar.OwnerClientId, sharedOrigin, sharedDir, damage);
                 }
             }
-            else if (shotEval.State == AimLockState.FaceSafetyWarning)
-            {
-                Debug.Log("[ShootingManager] Shot blocked by face-aim safety rule.");
-            }
             else if (shotEval.State == AimLockState.OpponentHiddenBehindCover)
             {
                 Debug.Log("[ShootingManager] Opponent is behind real cover (not visible on camera) — shot blocked.");
@@ -216,18 +211,6 @@ namespace ARLaserTag.Weapons
                     if (!det.ViewportRect.Contains(centerViewport))
                     {
                         continue;
-                    }
-
-                    // Safety rule: never allow targeting the head/face zone (top 22% of silhouette)
-                    if (det.HeadExclusionRect.Contains(centerViewport))
-                    {
-                        return new AimTargetInfo
-                        {
-                            State = AimLockState.FaceSafetyWarning,
-                            TargetAvatar = det.MatchedAvatar,
-                            DisplayLabel = "NE VISEZ PAS LE VISAGE !",
-                            DistanceMeters = det.EstimatedDistanceMeters
-                        };
                     }
 
                     if (det.IsMatchedOpponent && det.MatchedAvatar != null && det.TorsoViewportRect.Contains(centerViewport))

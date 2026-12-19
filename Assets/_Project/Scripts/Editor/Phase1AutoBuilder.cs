@@ -81,7 +81,7 @@ namespace ARLaserTag.Editor
         private const string PersonOnnxPath = "Assets/_Project/ML/yolov8n_person.onnx";
         private const string AppIconPath = "Assets/_Project/Art/UI/AppIcon_ARFPS.png";
         private const string SplashVideoPath = "Assets/_Project/Video/HackOeil.mp4";
-        private const string ApkOutputPath = "Builds/WildShotAR_v103.apk";
+        private const string ApkOutputPath = "Builds/WildShotAR_v104.apk";
 
         [MenuItem("WildShot AR/1. Setup Project & Scene")]
         public static void SetupProjectAndScene()
@@ -625,8 +625,8 @@ namespace ARLaserTag.Editor
             PlayerSettings.companyName = "HackOeil";
             PlayerSettings.productName = "WildShot AR";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.arlasertag.prototype");
-            PlayerSettings.bundleVersion = "1.0.3";
-            PlayerSettings.Android.bundleVersionCode = 36;
+            PlayerSettings.bundleVersion = "1.0.4";
+            PlayerSettings.Android.bundleVersionCode = 37;
 
             // Android API 26 (Android 8.0) supports ARCore + native VibrationEffect
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
@@ -2465,7 +2465,6 @@ namespace ARLaserTag.Editor
             TMP_Text safetyBody = CreateTMPText("Body", safetyCard.transform,
                 "• Jouez uniquement dans un espace privé, dégagé et autorisé.\n" +
                 "• Ne jouez jamais près d'une route, d'escaliers ou d'obstacles dangereux.\n" +
-                "• Ne visez jamais le visage des autres participants.\n" +
                 "• Restez attentif à votre environnement réel et utilisez PAUSE à tout moment.",
                 28, TextAlignmentOptions.Left, Color.white, font);
             safetyBody.rectTransform.anchorMin = new Vector2(0.08f, 0.30f);

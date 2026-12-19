@@ -27,7 +27,6 @@ namespace ARLaserTag.UI
             public Image BottomBorder;
             public Image LeftBorder;
             public Image RightBorder;
-            public Image HeadLine;
             public TMP_Text Label;
         }
 
@@ -86,10 +85,6 @@ namespace ARLaserTag.UI
                 elem.RightBorder.color = frameColor;
 
                 elem.Label.color = det.IsMatchedOpponent ? new Color(1f, 0.40f, 0.30f, 1f) : new Color(0.82f, 0.86f, 0.92f, 0.85f);
-                if (elem.HeadLine != null)
-                {
-                    elem.HeadLine.gameObject.SetActive(det.IsMatchedOpponent);
-                }
                 elem.Label.text = det.IsMatchedOpponent
                     ? $"{det.MatchedPlayerName} • {det.EstimatedDistanceMeters:F1}m"
                     : $"PASSANT ({Mathf.RoundToInt(det.Confidence * 100f)}%)";
@@ -114,10 +109,7 @@ namespace ARLaserTag.UI
                     BottomBorder = CreateBorderEdge("Bottom", root, new Vector2(0f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, 4f)),
                     LeftBorder = CreateBorderEdge("Left", root, new Vector2(0f, 0f), new Vector2(0f, 1f), Vector2.zero, new Vector2(4f, 0f)),
                     RightBorder = CreateBorderEdge("Right", root, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-4f, 0f), Vector2.zero),
-                    HeadLine = CreateBorderEdge("HeadSafetyLine", root, new Vector2(0f, 0.78f), new Vector2(1f, 0.78f), new Vector2(4f, -1.5f), new Vector2(-4f, 1.5f)),
                 };
-                elem.HeadLine.color = new Color(1.0f, 0.68f, 0.12f, 0.85f);
-                elem.HeadLine.gameObject.SetActive(false);
 
                 GameObject lblGo = new GameObject("Label", typeof(RectTransform));
                 lblGo.transform.SetParent(root, false);

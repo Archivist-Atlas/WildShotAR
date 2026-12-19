@@ -14,10 +14,8 @@ namespace ARLaserTag.Vision
     {
         /// <summary>Normalized viewport bounding box (0..1, bottom-left origin).</summary>
         public Rect ViewportRect;
-        /// <summary>Safe torso-only target zone (excludes top 22% head/face area).</summary>
+        /// <summary>Targetable silhouette zone (includes head and body).</summary>
         public Rect TorsoViewportRect;
-        /// <summary>Head/face safety exclusion zone (top 22% of detected silhouette).</summary>
-        public Rect HeadExclusionRect;
         public float Confidence;
         public bool IsMatchedOpponent;
         public ulong MatchedClientId;
@@ -461,19 +459,17 @@ namespace ARLaserTag.Vision
                 }
 
                 Rect full = candidate.ViewportRect;
-                // Safety rule: top 22% is the face/head exclusion zone; torso/body is below it
-                Rect headZone = new Rect(full.x, full.y + full.height * 0.78f, full.width, full.height * 0.22f);
-                Rect torsoZone = new Rect(
-                    full.x + full.width * 0.12f,
-                    full.y + full.height * 0.12f,
-                    full.width * 0.76f,
-                    full.height * 0.66f);
+                // Full silhouette target zone (includes head, torso, and body)
+                Rect bodyZone = new Rect(
+                    full.x + full.width * 0.08f,
+                    full.y + full.height * 0.04f,
+                    full.width * 0.84f,
+                    full.height * 0.94f);
 
                 _detections.Add(new DetectedPerson
                 {
                     ViewportRect = full,
-                    TorsoViewportRect = torsoZone,
-                    HeadExclusionRect = headZone,
+                    TorsoViewportRect = bodyZone,
                     Confidence = candidate.Confidence,
                     IsMatchedOpponent = false,
                     MatchedClientId = ulong.MaxValue,
