@@ -93,28 +93,6 @@ namespace ARLaserTag.DuckHunt
         private bool _hasPrevAttitude;
         private Quaternion _prevAttitudeRot;
 
-        // Google Cardboard VR magnet-immune head tracking (pure Gyroscope + GravitySensor — ZERO magnetometer!)
-        public bool IsCardboardVRActive { get; private set; }
-        public event System.Action OnVRLookDownReloadGesture;
-        private float _aimRoll;
-        private float _vrLookDownTimer;
-        private float _vrReloadGestureCooldown;
-
-        public void SetCardboardVRActive(bool active)
-        {
-            IsCardboardVRActive = active;
-            _vrLookDownTimer = 0f;
-            _hasPrevAttitude = false;
-            if (!active)
-            {
-                _aimRoll = 0f;
-            }
-            else
-            {
-                EnableMotionSensorsIfPresent();
-            }
-        }
-
         public void SetLookControlEnabled(bool enabled)
         {
             _lookControlEnabled = enabled;
@@ -273,13 +251,11 @@ namespace ARLaserTag.DuckHunt
                 float maxPlausiblePosStep = Mathf.Max(0.25f, dt * 6.0f);
 
                 // Always keep previous AttitudeSensor sample fresh for seamless ARCore <-> AttitudeSensor handoff.
-                // In Cardboard VR mode, NEVER read AttitudeSensor (magnet button spikes magnetometer -> yaw jump!).
-                Quaternion worldAttitudeRot = Quaternion.identity;
-                bool hasAttitude = !IsCardboardVRActive && TryReadAbsoluteAttitude(out worldAttitudeRot);
+                bool hasAttitude = TryReadAbsoluteAttitude(out Quaternion worldAttitudeRot);
                 bool hasGravity = TryReadGravityPitch(out float gravPitchDeg);
                 bool usingSilent6DoF = false;
 
-                if (!IsCardboardVRActive && _isFull360Yaw && arManager != null && arManager.IsTracking && _arPosAction != null && _arRotAction != null)
+                if (_isFull360Yaw && arManager != null && arManager.IsTracking && _arPosAction != null && _arRotAction != null)
                 {
                     Vector3 rawPos = _arPosAction.ReadValue<Vector3>();
                     Quaternion rawRot = _arRotAction.ReadValue<Quaternion>();
@@ -338,13 +314,7 @@ namespace ARLaserTag.DuckHunt
                     }
                 }
 
-                if (IsCardboardVRActive)
-                {
-                    // Pure magnet-immune VR tracking: 1:1 Gyroscope yaw/pitch/roll + GravitySensor complementary tilt stabilization
-                    _hasPrevArPose = false;
-                    UpdateVRGyroAndGravity(dt, hasGravity, gravPitchDeg);
-                }
-                else if (!usingSilent6DoF)
+                if (!usingSilent6DoF)
                 {
                     // Re-anchor cleanly whenever ARCore resumes tracking, and hold current _walkTargetXZ (never teleport to 0,0!).
                     _hasPrevArPose = false;
@@ -401,26 +371,7 @@ namespace ARLaserTag.DuckHunt
                 _smoothedWalkXZ = Vector2.Lerp(_smoothedWalkXZ, _walkTargetXZ, Mathf.Clamp01(dt * 14f));
                 float eyeY = ComputeActiveCameraEyeY(ActiveEnvironment, _smoothedWalkXZ.x, _smoothedWalkXZ.y);
                 _mainCam.transform.position = new Vector3(_smoothedWalkXZ.x, eyeY, _smoothedWalkXZ.y);
-                _mainCam.transform.rotation = Quaternion.Euler(-_aimPitch, _aimYaw, IsCardboardVRActive ? _aimRoll : 0f);
-
-                if (IsCardboardVRActive)
-                {
-                    if (_vrReloadGestureCooldown > 0f) _vrReloadGestureCooldown -= dt;
-                    if (_aimPitch < -55f && _vrReloadGestureCooldown <= 0f)
-                    {
-                        _vrLookDownTimer += dt;
-                        if (_vrLookDownTimer >= 0.45f)
-                        {
-                            _vrLookDownTimer = 0f;
-                            _vrReloadGestureCooldown = 2.2f;
-                            OnVRLookDownReloadGesture?.Invoke();
-                        }
-                    }
-                    else
-                    {
-                        _vrLookDownTimer = 0f;
-                    }
-                }
+                _mainCam.transform.rotation = Quaternion.Euler(-_aimPitch, _aimYaw, 0f);
 
                 if (_skyDomeTransform != null)
                 {
@@ -439,46 +390,6 @@ namespace ARLaserTag.DuckHunt
                 Quaternion baseRot = i < _swayBaseRotations.Count ? _swayBaseRotations[i] : Quaternion.identity;
                 tr.localRotation = baseRot * Quaternion.Euler(sway * 0.45f, 0f, sway);
             }
-        }
-
-        private void UpdateVRGyroAndGravity(float dt, bool hasGravity, float gravPitchDeg)
-        {
-            UnityEngine.InputSystem.Gyroscope gyro = UnityEngine.InputSystem.Gyroscope.current;
-            if (gyro != null && gyro.enabled)
-            {
-                Vector3 angVel = gyro.angularVelocity.ReadValue();
-                if (angVel.sqrMagnitude >= 0.00015f)
-                {
-                    float yawDelta = -angVel.y * Mathf.Rad2Deg * dt;
-                    float pitchDelta = angVel.x * Mathf.Rad2Deg * dt;
-                    float rollDelta = -angVel.z * Mathf.Rad2Deg * dt;
-                    if (!InputSystem.settings.compensateForScreenOrientation && Screen.orientation == ScreenOrientation.LandscapeRight)
-                    {
-                        yawDelta = -yawDelta;
-                        pitchDelta = -pitchDelta;
-                        rollDelta = -rollDelta;
-                    }
-                    _aimYaw += yawDelta;
-                    _aimPitch += pitchDelta;
-                    _aimRoll += rollDelta;
-                }
-            }
-
-            if (hasGravity)
-            {
-                _aimPitch = Mathf.Lerp(_aimPitch, gravPitchDeg, Mathf.Clamp01(dt * 2.4f));
-                UnityEngine.InputSystem.GravitySensor grav = UnityEngine.InputSystem.GravitySensor.current;
-                if (grav != null && grav.enabled)
-                {
-                    Vector3 g = grav.gravity.ReadValue();
-                    float gravRollDeg = Mathf.Atan2(-g.x, -g.y) * Mathf.Rad2Deg;
-                    if (!float.IsNaN(gravRollDeg) && Mathf.Abs(g.z) < 0.88f)
-                    {
-                        _aimRoll = Mathf.LerpAngle(_aimRoll, gravRollDeg, Mathf.Clamp01(dt * 3.0f));
-                    }
-                }
-            }
-            _aimRoll = Mathf.Clamp(_aimRoll, -45f, 45f);
         }
 
         private void UpdateGyroAiming(bool updatePitch)

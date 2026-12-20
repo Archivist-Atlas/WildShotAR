@@ -201,13 +201,6 @@ namespace ARLaserTag.Core
             ["set_touch"] = new[] { "TOUCH SENSITIVITY", "SENSIBILITÉ TACTILE", "TOUCH-EMPFINDLICHKEIT", "SENSIBILITÀ TOUCH", "SENSIBILIDAD TÁCTIL", "SENSIBILIDADE TOQUE" },
             ["set_haptics_on"] = new[] { "VIBRATION: ON", "VIBRATIONS : ACTIVÉES", "VIBRATION: AN", "VIBRAZIONE: ATTIVA", "VIBRACIÓN: ACTIVADA", "VIBRAÇÃO: ATIVADA" },
             ["set_haptics_off"] = new[] { "VIBRATION: OFF", "VIBRATIONS : DÉSACTIVÉES", "VIBRATION: AUS", "VIBRAZIONE: DISATTIVA", "VIBRACIÓN: DESACTIVADA", "VIBRAÇÃO: DESATIVADA" },
-            ["set_vr_on"] = new[] { "CARDBOARD VR: ON", "VR CARDBOARD : ACTIVÉ", "CARDBOARD VR: AN", "VR CARDBOARD: ATTIVO", "VR CARDBOARD: ACTIVADO", "VR CARDBOARD: ATIVADO" },
-            ["set_vr_off"] = new[] { "CARDBOARD VR: OFF", "VR CARDBOARD : DÉSACTIVÉ", "CARDBOARD VR: AUS", "VR CARDBOARD: DISATTIVO", "VR CARDBOARD: DESACTIVADO", "VR CARDBOARD: DESATIVADO" },
-            ["set_vr_cal_btn"] = new[] { "CALIBRATE MAGNET BUTTON", "CALIBRER BOUTON AIMANT", "MAGNET-TASTE KALIBRIEREN", "CALIBRA PULSANTE MAGNETE", "CALIBRAR BOTÓN IMÁN", "CALIBRAR BOTÃO ÍMÃ" },
-            ["vr_cal_rest"] = new[] { "Hold still (measuring baseline)...", "Ne bougez pas (mesure repos)...", "Ruhig halten (Basiswert)...", "Tieni fermo (misura base)...", "Quédate quieto (midiendo base)...", "Fique parado (medindo base)..." },
-            ["vr_cal_pull"] = new[] { "Pull & release the magnet button now!", "Tirez puis relâchez le bouton aimant !", "Magnet-Taste jetzt ziehen & loslassen!", "Tira e rilascia il pulsante magnete!", "¡Tira y suelta el botón imán ahora!", "Puxe e solte o botão ímã agora!" },
-            ["vr_cal_done"] = new[] { "Magnet calibrated! ({0} µT)", "Aimant calibré ! ({0} µT)", "Magnet kalibriert! ({0} µT)", "Magnete calibrato! ({0} µT)", "¡Imán calibrado! ({0} µT)", "Ímã calibrado! ({0} µT)" },
-            ["vr_cal_fail"] = new[] { "No magnet pulse detected — tap still works.", "Aucun pic aimant détecté — le tap écran reste actif.", "Kein Magnetimpuls erkannt — Tippen funktioniert.", "Nessun impulso magnetico — il tap funziona.", "Sin pulso magnético — el toque sigue activo.", "Sem pulso magnético — o toque continua ativo." },
 
             // Gameplay HUD & Match End
             ["btn_fire"] = new[] { "FIRE", "FIRE", "FEUER", "FUOCO", "FUEGO", "ATIRAR" },

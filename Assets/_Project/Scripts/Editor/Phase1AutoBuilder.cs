@@ -14,7 +14,6 @@ using ARLaserTag.Player;
 using ARLaserTag.ShootingRange;
 using ARLaserTag.UI;
 using ARLaserTag.Vision;
-using ARLaserTag.VR;
 using ARLaserTag.Weapons;
 using TMPro;
 using Unity.InferenceEngine;
@@ -80,7 +79,7 @@ namespace ARLaserTag.Editor
         private const string PersonOnnxPath = "Assets/_Project/ML/yolov8n_person.onnx";
         private const string AppIconPath = "Assets/_Project/Art/UI/AppIcon_ARFPS.png";
         private const string SplashVideoPath = "Assets/_Project/Video/HackOeil.mp4";
-        private const string ApkOutputPath = "Builds/WildShotAR_v106.apk";
+        private const string ApkOutputPath = "Builds/WildShotAR_v107.apk";
 
         [MenuItem("WildShot AR/1. Setup Project & Scene")]
         public static void SetupProjectAndScene()
@@ -624,8 +623,8 @@ namespace ARLaserTag.Editor
             PlayerSettings.companyName = "HackOeil";
             PlayerSettings.productName = "WildShot AR";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.arlasertag.prototype");
-            PlayerSettings.bundleVersion = "1.0.6";
-            PlayerSettings.Android.bundleVersionCode = 39;
+            PlayerSettings.bundleVersion = "1.0.7";
+            PlayerSettings.Android.bundleVersionCode = 40;
 
             // Android API 26 (Android 8.0) supports ARCore + native VibrationEffect
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
@@ -909,11 +908,6 @@ namespace ARLaserTag.Editor
             settingsManagerGo.transform.SetParent(managersRoot.transform, false);
             SettingsManager settingsManager = settingsManagerGo.AddComponent<SettingsManager>();
 
-            GameObject cardboardVrGo = new GameObject("CardboardVRManager");
-            cardboardVrGo.transform.SetParent(managersRoot.transform, false);
-            CardboardVRRig cardboardVRRig = cardboardVrGo.AddComponent<CardboardVRRig>();
-            CardboardMagnetInput cardboardMagnetInput = cardboardVrGo.AddComponent<CardboardMagnetInput>();
-
             // 6. Wire Manager SerializedFields
             WireSerializedFields(arManager, new Dictionary<string, UnityEngine.Object>
             {
@@ -1019,9 +1013,7 @@ namespace ARLaserTag.Editor
                 { "uiManager", uiManager },
                 { "hapticManager", hapticManager },
                 { "ambientAudio", ambientAudio },
-                { "settingsManager", settingsManager },
-                { "cardboardVRRig", cardboardVRRig },
-                { "cardboardMagnetInput", cardboardMagnetInput }
+                { "settingsManager", settingsManager }
             });
 
             // 7. Build Harmonized AAA Main Menu + Lobby + Mobile FPS HUD + Publisher Intro Video Splash (HackOeil.mp4)

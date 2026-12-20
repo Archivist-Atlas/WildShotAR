@@ -62,12 +62,6 @@
   - **AK-47** — modèle bois/acier procédural, mode **SEMI / AUTO**, audio dédié.
   - **Éjection des douilles** sur le côté pour les armes automatiques/semi-automatiques.
 - **Visée naturelle verrouillée sur la gravité** : lecture de `AttitudeSensor` / `GravitySensor` / `Gyroscope` avec suivi continu par delta quaternion en mode `360°` (résistant aux sauts de relocalisation ARCore et sans gimbal lock au zénith).
-- **Mode Google Cardboard VR (stéréo côte-à-côte + bouton aimant)** :
-  - Activé depuis **Réglages → `VR CARDBOARD`**, compatible avec tous les modes 3D (Duck Hunt, Ball-Trap, Stand de Tir, Duck Hunt Multi 3D) et en passthrough AR sur Laser Tag AR.
-  - Rendu stéréo natif URP double caméra (IPD réglable `64 mm`, HUD 3D world-space, barre de séparation centrale) sans conflit avec ARCore.
-  - Suivi de tête VR **immunisé contre l'aimant** (`Gyroscope` + `GravitySensor` en lacet/tangage/roulis, sans magnétomètre).
-  - Prise en charge simultanée du **bouton aimant latéral** (`MagneticFieldSensor`, avec calibrage intégré dans les Réglages), du **tap tactile capacitif** (Cardboard v2) et du rechargement automatique (chargeur vide), **double-clic**, **appui long** ou **geste tête baissée**.
-  - Au **Stand de Tir VR**, visez les armes ou les 6 boutons 3D (`PRÈS`, `5M`, `10M`, `25M`, `50M`, `RESET`) sur le comptoir et actionnez le bouton.
 - **Audio & Haptique** : sons d'armes et d'ambiances (forêt, champs, étang, menu), vibrations natives Android lors des tirs et impacts.
 - **Interface multilingue** : **Anglais, Français, Allemand, Italien, Espagnol et Portugais**, avec sauvegarde des préférences, du pseudo et des sensibilités.
 - **Découverte automatique LAN** : création/rejointe par code de session, IP ou détection automatique sur le réseau Wi-Fi local.
@@ -79,7 +73,6 @@
 | Module | Dossier | Rôle |
 | :--- | :--- | :--- |
 | **AR & Espace partagé** | `Assets/_Project/Scripts/AR` | Cycle de vie ARCore/AR Foundation, caméra arrière et repère spatial partagé |
-| **VR Cardboard** | `Assets/_Project/Scripts/VR` | Rig stéréo SBS URP natif (`CardboardVRRig`), HUD 3D & bouton aimant (`CardboardMagnetInput`) |
 | **Vision IA** | `Assets/_Project/Scripts/Vision` | Pipeline `XRCpuImage` → letterbox NCHW `640×640` → **YOLOv8n** (`Unity.InferenceEngine`) |
 | **Réseau** | `Assets/_Project/Scripts/Network` | Sessions `Netcode for GameObjects`, codes de partie et découverte UDP LAN |
 | **Combat & Joueurs** | `Assets/_Project/Scripts/Combat`, `Player` | Santé, éliminations, hits autoritaires, avatars réseau et audio de combat |

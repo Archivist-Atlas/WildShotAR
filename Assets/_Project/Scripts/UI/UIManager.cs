@@ -103,11 +103,6 @@ namespace ARLaserTag.UI
         [SerializeField] private Button hapticsToggleButton;
         [SerializeField] private TMP_Text hapticsToggleText;
         [SerializeField] private Image hapticsToggleImage;
-        [SerializeField] private Button cardboardVrToggleButton;
-        [SerializeField] private TMP_Text cardboardVrToggleText;
-        [SerializeField] private Image cardboardVrToggleImage;
-        [SerializeField] private Button calibrateMagnetButton;
-        [SerializeField] private TMP_Text calibrateMagnetText;
 
         [Header("Lobby Controls")]
         [SerializeField] private Button lobbyBackButton;
@@ -229,8 +224,6 @@ namespace ARLaserTag.UI
         public event Action<float> OnGyroSensitivityChanged;
         public event Action<float> OnTouchSensitivityChanged;
         public event Action OnHapticsTogglePressed;
-        public event Action OnCardboardVRTogglePressed;
-        public event Action OnCalibrateMagnetPressed;
         public event Action OnOpenLanguageMenuPressed;
         public event Action<AppLanguage> OnLanguageOptionTapped;
         public event Action OnConfirmLanguagePressed;
@@ -571,7 +564,7 @@ namespace ARLaserTag.UI
             SetActiveSafe(settingsPanel, show);
         }
 
-        public void SyncSettingsUI(float masterVol, float ambientVol, float gyroSens, float touchSens, bool hapticsOn, bool cardboardVrOn = false)
+        public void SyncSettingsUI(float masterVol, float ambientVol, float gyroSens, float touchSens, bool hapticsOn)
         {
             if (masterVolumeSlider != null) masterVolumeSlider.SetValueWithoutNotify(masterVol);
             if (masterVolumeValueText != null) masterVolumeValueText.text = $"{Mathf.RoundToInt(masterVol * 100f)}%";
@@ -589,24 +582,6 @@ namespace ARLaserTag.UI
             if (hapticsToggleImage != null) hapticsToggleImage.color = hapticsOn
                 ? new Color(0.10f, 0.74f, 0.44f, 1f)
                 : new Color(0.28f, 0.34f, 0.46f, 1f);
-
-            if (cardboardVrToggleText != null) cardboardVrToggleText.text = LocalizationManager.Get(cardboardVrOn ? "set_vr_on" : "set_vr_off");
-            if (cardboardVrToggleImage != null) cardboardVrToggleImage.color = cardboardVrOn
-                ? new Color(0.10f, 0.68f, 0.96f, 1f)
-                : new Color(0.28f, 0.34f, 0.46f, 1f);
-        }
-
-        public void UpdateCalibrateMagnetLabel(string label)
-        {
-            if (calibrateMagnetText != null && !string.IsNullOrEmpty(label))
-            {
-                calibrateMagnetText.text = label;
-            }
-        }
-
-        public void SetHudVisibleForVR(bool vrActive)
-        {
-            SetActiveSafe(hudRoot, !vrActive);
         }
 
         public void ShowLobby(bool show)
@@ -1286,8 +1261,6 @@ namespace ARLaserTag.UI
             if (closeSettingsButton != null) closeSettingsButton.onClick.AddListener(HandleCloseSettingsClick);
             if (resetSettingsButton != null) resetSettingsButton.onClick.AddListener(HandleResetSettingsClick);
             if (hapticsToggleButton != null) hapticsToggleButton.onClick.AddListener(HandleHapticsToggleClick);
-            if (cardboardVrToggleButton != null) cardboardVrToggleButton.onClick.AddListener(HandleCardboardVrToggleClick);
-            if (calibrateMagnetButton != null) calibrateMagnetButton.onClick.AddListener(HandleCalibrateMagnetClick);
             if (masterVolumeSlider != null) masterVolumeSlider.onValueChanged.AddListener(HandleMasterVolChanged);
             if (ambientVolumeSlider != null) ambientVolumeSlider.onValueChanged.AddListener(HandleAmbientVolChanged);
             if (gyroSensitivitySlider != null) gyroSensitivitySlider.onValueChanged.AddListener(HandleGyroSensChanged);
@@ -1369,8 +1342,6 @@ namespace ARLaserTag.UI
             if (closeSettingsButton != null) closeSettingsButton.onClick.RemoveListener(HandleCloseSettingsClick);
             if (resetSettingsButton != null) resetSettingsButton.onClick.RemoveListener(HandleResetSettingsClick);
             if (hapticsToggleButton != null) hapticsToggleButton.onClick.RemoveListener(HandleHapticsToggleClick);
-            if (cardboardVrToggleButton != null) cardboardVrToggleButton.onClick.RemoveListener(HandleCardboardVrToggleClick);
-            if (calibrateMagnetButton != null) calibrateMagnetButton.onClick.RemoveListener(HandleCalibrateMagnetClick);
             if (masterVolumeSlider != null) masterVolumeSlider.onValueChanged.RemoveListener(HandleMasterVolChanged);
             if (ambientVolumeSlider != null) ambientVolumeSlider.onValueChanged.RemoveListener(HandleAmbientVolChanged);
             if (gyroSensitivitySlider != null) gyroSensitivitySlider.onValueChanged.RemoveListener(HandleGyroSensChanged);
@@ -1444,8 +1415,6 @@ namespace ARLaserTag.UI
         private void HandleCloseSettingsClick() => OnCloseSettingsPressed?.Invoke();
         private void HandleResetSettingsClick() => OnResetSettingsPressed?.Invoke();
         private void HandleHapticsToggleClick() => OnHapticsTogglePressed?.Invoke();
-        private void HandleCardboardVrToggleClick() => OnCardboardVRTogglePressed?.Invoke();
-        private void HandleCalibrateMagnetClick() => OnCalibrateMagnetPressed?.Invoke();
         private void HandleMasterVolChanged(float v) => OnMasterVolumeChanged?.Invoke(v);
         private void HandleAmbientVolChanged(float v) => OnAmbientVolumeChanged?.Invoke(v);
         private void HandleGyroSensChanged(float v) => OnGyroSensitivityChanged?.Invoke(v);

@@ -10,7 +10,6 @@ using ARLaserTag.Player;
 using ARLaserTag.ShootingRange;
 using ARLaserTag.UI;
 using ARLaserTag.Vision;
-using ARLaserTag.VR;
 using ARLaserTag.Weapons;
 using UnityEngine;
 using UnityEngine.XR.ARFoundation;
@@ -43,8 +42,6 @@ namespace ARLaserTag.Core
         [SerializeField] private HapticManager hapticManager;
         [SerializeField] private AmbientAudioManager ambientAudio;
         [SerializeField] private SettingsManager settingsManager;
-        [SerializeField] private CardboardVRRig cardboardVRRig;
-        [SerializeField] private CardboardMagnetInput cardboardMagnetInput;
 
         [Header("Safety Settings")]
         [SerializeField] private bool requireSafetyDisclaimerOnLaunch = true;
@@ -84,31 +81,6 @@ namespace ARLaserTag.Core
                 (healthManager == null || healthManager.IsAlive))
             {
                 weaponManager.TryFire();
-            }
-
-            if (cardboardVRRig != null && cardboardVRRig.IsVRActive)
-            {
-                string ammoStr = weaponManager != null
-                    ? (weaponManager.IsReloading
-                        ? LocalizationManager.Get("hud_reloading")
-                        : $"{weaponManager.CurrentAmmo} / {weaponManager.MagazineSize}")
-                    : "";
-                string modeStr = "";
-                if (duckHuntManager != null && duckHuntManager.IsRunning)
-                    modeStr = $"SCORE {duckHuntManager.Score}  •  VAGUE {duckHuntManager.CurrentWave}";
-                else if (ballTrapManager != null && ballTrapManager.IsRunning)
-                    modeStr = $"BALL-TRAP  •  {ballTrapManager.Score} PTS";
-                else if (shootingRangeManager != null && shootingRangeManager.IsRunning)
-                    modeStr = $"{shootingRangeManager.CurrentDistanceMeters:F0}M";
-                else if (healthManager != null)
-                    modeStr = $"PV {healthManager.CurrentHealth}";
-
-                string statusStr = weaponManager != null && weaponManager.SupportsFireModeSwitch
-                    ? (weaponManager.IsAutomaticMode ? "AUTO" : "SEMI")
-                    : (weaponManager != null ? weaponManager.ActiveWeaponName : "");
-                bool isShotgun = weaponManager != null && weaponManager.ActiveConfig != null &&
-                                 weaponManager.ActiveConfig.weaponId.ToLowerInvariant().Contains("shotgun");
-                cardboardVRRig.UpdateVrHud(ammoStr, modeStr, statusStr, showReticle: !isShotgun);
             }
         }
 
@@ -932,89 +904,6 @@ namespace ARLaserTag.Core
             SyncSettingsToUI();
         }
 
-        private void HandleCardboardVRTogglePressed()
-        {
-            if (settingsManager != null)
-            {
-                settingsManager.SetCardboardVREnabled(!settingsManager.CardboardVREnabled);
-                settingsManager.Save();
-            }
-            hapticManager?.TriggerLightTap();
-            ambientAudio?.PlayUiClick();
-            SyncSettingsToUI();
-            RefreshCardboardVRState();
-        }
-
-        private void HandleCalibrateMagnetPressed()
-        {
-            if (cardboardMagnetInput == null) return;
-            hapticManager?.TriggerLightTap();
-            cardboardMagnetInput.StartCalibration(
-                status =>
-                {
-                    uiManager?.UpdateCalibrateMagnetLabel(status);
-                    uiManager?.ShowToastMessage(status, 2.5f);
-                },
-                _ =>
-                {
-                    uiManager?.UpdateCalibrateMagnetLabel(LocalizationManager.Get("set_vr_cal_btn"));
-                });
-        }
-
-        private void HandleVRTriggerPressed()
-        {
-            if (CurrentState != AppSessionState.Playing) return;
-
-            if (shootingRangeManager != null && shootingRangeManager.IsRunning)
-            {
-                Camera cam = arManager != null && arManager.ARCamera != null ? arManager.ARCamera : Camera.main;
-                if (cam != null)
-                {
-                    Ray centerRay = new Ray(cam.transform.position, cam.transform.forward);
-                    if (shootingRangeManager.TryInteractWithCounterOrControls(centerRay))
-                    {
-                        return;
-                    }
-                }
-            }
-
-            if (weaponManager != null && !weaponManager.IsReloading && weaponManager.CurrentAmmo <= 0)
-            {
-                HandleReloadPressed();
-                return;
-            }
-
-            HandleFirePressed();
-        }
-
-        private void RefreshCardboardVRState()
-        {
-            bool vrOn = CurrentState == AppSessionState.Playing &&
-                        settingsManager != null &&
-                        settingsManager.CardboardVREnabled;
-
-            bool isNonArScenic = duckHuntEnvironmentController != null && duckHuntEnvironmentController.IsScenicNonArActive;
-            Camera cam = arManager != null ? arManager.ARCamera : Camera.main;
-
-            if (vrOn)
-            {
-                cardboardVRRig?.ActivateVR(cam, arPassthroughActive: !isNonArScenic);
-                cardboardMagnetInput?.SetActive(true);
-                duckHuntEnvironmentController?.SetCardboardVRActive(true);
-                uiManager?.SetHudVisibleForVR(true);
-            }
-            else
-            {
-                cardboardVRRig?.DeactivateVR();
-                cardboardMagnetInput?.SetActive(false);
-                duckHuntEnvironmentController?.SetCardboardVRActive(false);
-                if (CurrentState == AppSessionState.Playing)
-                {
-                    uiManager?.SetHudVisibleForVR(false);
-                }
-            }
-        }
-
         private void SyncSettingsToUI()
         {
             if (uiManager == null || settingsManager == null) return;
@@ -1023,8 +912,7 @@ namespace ARLaserTag.Core
                 settingsManager.AmbientVolume,
                 settingsManager.GyroSensitivity,
                 settingsManager.TouchSensitivity,
-                settingsManager.HapticsEnabled,
-                settingsManager.CardboardVREnabled);
+                settingsManager.HapticsEnabled);
         }
 
         private void HandleRoundRestarted()
@@ -1286,7 +1174,6 @@ namespace ARLaserTag.Core
         private void SetState(AppSessionState newState)
         {
             CurrentState = newState;
-            RefreshCardboardVRState();
             Debug.Log($"[GameManager] State -> {CurrentState}");
         }
 
@@ -1310,8 +1197,6 @@ namespace ARLaserTag.Core
             if (hapticManager == null) hapticManager = FindAnyObjectByType<HapticManager>();
             if (ambientAudio == null) ambientAudio = FindAnyObjectByType<AmbientAudioManager>();
             if (settingsManager == null) settingsManager = FindAnyObjectByType<SettingsManager>();
-            if (cardboardVRRig == null) cardboardVRRig = FindAnyObjectByType<CardboardVRRig>();
-            if (cardboardMagnetInput == null) cardboardMagnetInput = FindAnyObjectByType<CardboardMagnetInput>();
         }
 
         private void SubscribeEvents()
@@ -1436,8 +1321,6 @@ namespace ARLaserTag.Core
                 uiManager.OnGyroSensitivityChanged += HandleGyroSensitivityChanged;
                 uiManager.OnTouchSensitivityChanged += HandleTouchSensitivityChanged;
                 uiManager.OnHapticsTogglePressed += HandleHapticsTogglePressed;
-                uiManager.OnCardboardVRTogglePressed += HandleCardboardVRTogglePressed;
-                uiManager.OnCalibrateMagnetPressed += HandleCalibrateMagnetPressed;
                 uiManager.OnOpenLanguageMenuPressed += HandleOpenLanguageMenuPressed;
                 uiManager.OnLanguageOptionTapped += HandleLanguageOptionTapped;
                 uiManager.OnConfirmLanguagePressed += HandleConfirmLanguagePressed;
@@ -1445,18 +1328,6 @@ namespace ARLaserTag.Core
                 uiManager.OnRangeResetPressed += HandleRangeResetPressed;
                 uiManager.OnFireHoldChanged += HandleFireHoldChanged;
                 uiManager.OnFireModeTogglePressed += HandleFireModeTogglePressed;
-            }
-
-            if (cardboardMagnetInput != null)
-            {
-                cardboardMagnetInput.OnTriggerPressed += HandleVRTriggerPressed;
-                cardboardMagnetInput.OnTriggerHeldChanged += HandleFireHoldChanged;
-                cardboardMagnetInput.OnReloadTriggered += HandleReloadPressed;
-            }
-
-            if (duckHuntEnvironmentController != null)
-            {
-                duckHuntEnvironmentController.OnVRLookDownReloadGesture += HandleReloadPressed;
             }
         }
 
@@ -1582,8 +1453,6 @@ namespace ARLaserTag.Core
                 uiManager.OnGyroSensitivityChanged -= HandleGyroSensitivityChanged;
                 uiManager.OnTouchSensitivityChanged -= HandleTouchSensitivityChanged;
                 uiManager.OnHapticsTogglePressed -= HandleHapticsTogglePressed;
-                uiManager.OnCardboardVRTogglePressed -= HandleCardboardVRTogglePressed;
-                uiManager.OnCalibrateMagnetPressed -= HandleCalibrateMagnetPressed;
                 uiManager.OnOpenLanguageMenuPressed -= HandleOpenLanguageMenuPressed;
                 uiManager.OnLanguageOptionTapped -= HandleLanguageOptionTapped;
                 uiManager.OnConfirmLanguagePressed -= HandleConfirmLanguagePressed;
@@ -1591,18 +1460,6 @@ namespace ARLaserTag.Core
                 uiManager.OnRangeResetPressed -= HandleRangeResetPressed;
                 uiManager.OnFireHoldChanged -= HandleFireHoldChanged;
                 uiManager.OnFireModeTogglePressed -= HandleFireModeTogglePressed;
-            }
-
-            if (cardboardMagnetInput != null)
-            {
-                cardboardMagnetInput.OnTriggerPressed -= HandleVRTriggerPressed;
-                cardboardMagnetInput.OnTriggerHeldChanged -= HandleFireHoldChanged;
-                cardboardMagnetInput.OnReloadTriggered -= HandleReloadPressed;
-            }
-
-            if (duckHuntEnvironmentController != null)
-            {
-                duckHuntEnvironmentController.OnVRLookDownReloadGesture -= HandleReloadPressed;
             }
         }
     }

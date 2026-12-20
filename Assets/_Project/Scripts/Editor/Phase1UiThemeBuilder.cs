@@ -1039,50 +1039,38 @@ namespace ARLaserTag.Editor
 
             GameObject settingsCard = CreateChamferedPanel("SettingsCard", settingsSafe.transform, s.ChamferedPanel,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(1320f, 840f), Color.white);
+                Vector2.zero, new Vector2(1320f, 780f), Color.white);
             AttachNeonGlowFrame(settingsCard.transform, s.FrameCyan);
 
-            TMP_Text settingsHeaderTxt = CreateStyledHeaderBar("SettingsHeader", settingsCard.transform, "RÉGLAGES", s.HeaderGlowLine, font, -22f, 44f);
+            TMP_Text settingsHeaderTxt = CreateStyledHeaderBar("SettingsHeader", settingsCard.transform, "RÉGLAGES", s.HeaderGlowLine, font, -24f, 46f);
             AttachLoc(settingsHeaderTxt, "btn_settings");
 
             Slider masterVolSlider = CreateSettingsSliderRow("MasterVolRow", settingsCard.transform, "VOLUME GÉNÉRAL",
-                0f, 1f, 0.92f, new Vector2(0.06f, 0.72f), new Vector2(0.94f, 0.82f), font, out TMP_Text masterVolValTxt, "set_master");
+                0f, 1f, 0.92f, new Vector2(0.06f, 0.71f), new Vector2(0.94f, 0.82f), font, out TMP_Text masterVolValTxt, "set_master");
 
             Slider ambientVolSlider = CreateSettingsSliderRow("AmbientVolRow", settingsCard.transform, "AMBIANCE & MUSIQUE",
-                0f, 1f, 0.72f, new Vector2(0.06f, 0.59f), new Vector2(0.94f, 0.69f), font, out TMP_Text ambientVolValTxt, "set_ambient");
+                0f, 1f, 0.72f, new Vector2(0.06f, 0.57f), new Vector2(0.94f, 0.68f), font, out TMP_Text ambientVolValTxt, "set_ambient");
 
             Slider gyroSensSlider = CreateSettingsSliderRow("GyroSensRow", settingsCard.transform, "SENSIBILITÉ GYROSCOPE",
-                0.35f, 2.60f, 1.25f, new Vector2(0.06f, 0.46f), new Vector2(0.94f, 0.56f), font, out TMP_Text gyroSensValTxt, "set_gyro");
+                0.35f, 2.60f, 1.25f, new Vector2(0.06f, 0.43f), new Vector2(0.94f, 0.54f), font, out TMP_Text gyroSensValTxt, "set_gyro");
 
             Slider touchSensSlider = CreateSettingsSliderRow("TouchSensRow", settingsCard.transform, "SENSIBILITÉ TACTILE",
-                0.05f, 0.30f, 0.14f, new Vector2(0.06f, 0.33f), new Vector2(0.94f, 0.43f), font, out TMP_Text touchSensValTxt, "set_touch");
+                0.05f, 0.30f, 0.14f, new Vector2(0.06f, 0.29f), new Vector2(0.94f, 0.40f), font, out TMP_Text touchSensValTxt, "set_touch");
 
             Button hapticsToggleBtn = CreateChamferedButtonStretched("HapticsToggleButton", settingsCard.transform, s.ChamferedButton,
-                "VIBRATIONS : ACTIVÉES", new Vector2(0.06f, 0.21f), new Vector2(0.48f, 0.30f),
-                new Color(0.10f, 0.74f, 0.44f, 1f), 25, font);
+                "VIBRATIONS : ACTIVÉES", new Vector2(0.24f, 0.17f), new Vector2(0.76f, 0.27f),
+                new Color(0.10f, 0.74f, 0.44f, 1f), 28, font);
             TMP_Text hapticsToggleTxt = hapticsToggleBtn.GetComponentInChildren<TMP_Text>();
             Image hapticsToggleImg = hapticsToggleBtn.GetComponent<Image>();
 
-            Button cardboardVrToggleBtn = CreateChamferedButtonStretched("CardboardVrToggleButton", settingsCard.transform, s.ChamferedButton,
-                "VR CARDBOARD : DÉSACTIVÉ", new Vector2(0.52f, 0.21f), new Vector2(0.94f, 0.30f),
-                new Color(0.28f, 0.34f, 0.46f, 1f), 25, font);
-            TMP_Text cardboardVrToggleTxt = cardboardVrToggleBtn.GetComponentInChildren<TMP_Text>();
-            Image cardboardVrToggleImg = cardboardVrToggleBtn.GetComponent<Image>();
-
-            Button calibrateMagnetBtn = CreateChamferedButtonStretched("CalibrateMagnetButton", settingsCard.transform, s.ChamferedButton,
-                "CALIBRER BOUTON AIMANT", new Vector2(0.22f, 0.11f), new Vector2(0.78f, 0.19f),
-                new Color(0.12f, 0.56f, 0.88f, 1f), 25, font);
-            TMP_Text calibrateMagnetTxt = calibrateMagnetBtn.GetComponentInChildren<TMP_Text>();
-            AttachLoc(calibrateMagnetTxt, "set_vr_cal_btn");
-
             Button resetSettingsBtn = CreateChamferedButtonStretched("ResetSettingsButton", settingsCard.transform, s.ChamferedButton,
-                "PAR DÉFAUT", new Vector2(0.06f, 0.02f), new Vector2(0.48f, 0.10f),
-                new Color(0.24f, 0.32f, 0.48f, 1f), 26, font);
+                "PAR DÉFAUT", new Vector2(0.08f, 0.04f), new Vector2(0.46f, 0.14f),
+                new Color(0.24f, 0.32f, 0.48f, 1f), 28, font);
             AttachLoc(resetSettingsBtn.GetComponentInChildren<TMP_Text>(), "btn_defaults");
 
             Button closeSettingsBtn = CreateChamferedButtonStretched("CloseSettingsButton", settingsCard.transform, s.ChamferedButton,
-                "FERMER", new Vector2(0.52f, 0.02f), new Vector2(0.94f, 0.10f),
-                new Color(0.10f, 0.72f, 0.96f, 1f), 28, font);
+                "FERMER", new Vector2(0.54f, 0.04f), new Vector2(0.92f, 0.14f),
+                new Color(0.10f, 0.72f, 0.96f, 1f), 30, font);
             AttachLoc(closeSettingsBtn.GetComponentInChildren<TMP_Text>(), "btn_close");
 
             settingsPanel.SetActive(false);
@@ -1216,11 +1204,6 @@ namespace ARLaserTag.Editor
                 { "hapticsToggleButton", hapticsToggleBtn },
                 { "hapticsToggleText", hapticsToggleTxt },
                 { "hapticsToggleImage", hapticsToggleImg },
-                { "cardboardVrToggleButton", cardboardVrToggleBtn },
-                { "cardboardVrToggleText", cardboardVrToggleTxt },
-                { "cardboardVrToggleImage", cardboardVrToggleImg },
-                { "calibrateMagnetButton", calibrateMagnetBtn },
-                { "calibrateMagnetText", calibrateMagnetTxt },
                 { "lobbyPanel", lobbyPanel },
                 { "pausePanel", pausePanel },
                 { "errorOverlayPanel", errorPanel },
