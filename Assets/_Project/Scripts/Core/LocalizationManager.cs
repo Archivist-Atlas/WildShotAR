@@ -309,7 +309,27 @@ namespace ARLaserTag.Core
             ["rank_silver"] = new[] { "SILVER MEDAL", "MÉDAILLE D'ARGENT", "SILBERMEDAILLE", "MEDAGLIA D'ARGENTO", "MEDALLA DE PLATA", "MEDALHA DE PRATA" },
             ["rank_bronze"] = new[] { "BRONZE MEDAL", "MÉDAILLE DE BRONZE", "BRONZEMEDAILLE", "MEDAGLIA DI BRONZO", "MEDALLA DE BRONCE", "MEDALHA DE BRONZE" },
             ["rank_novice"] = new[] { "APPRENTICE HUNTER", "APPRENTI CHASSEUR", "JUNIOR-JÄGER", "APPRENDISTA", "APRENDIZ", "APRENDIZ" },
-            ["trap_popup"] = new[] { "TRAP!", "PIÈGE !", "FALLE!", "TRAPPOLA!", "¡TRAMPA!", "ARMADILHA!" }
+            ["trap_popup"] = new[] { "TRAP!", "PIÈGE !", "FALLE!", "TRAPPOLA!", "¡TRAMPA!", "ARMADILHA!" },
+
+            // GitHub Releases Auto-Updater
+            ["upd_header"] = new[] { "UPDATE AVAILABLE", "MISE À JOUR DISPONIBLE", "UPDATE VERFÜGBAR", "AGGIORNAMENTO DISPONIBILE", "ACTUALIZACIÓN DISPONIBLE", "ATUALIZAÇÃO DISPONÍVEL" },
+            ["upd_btn_install"] = new[] { "UPDATE NOW", "METTRE À JOUR", "AKTUALISIEREN", "AGGIORNA", "ACTUALIZAR", "ATUALIZAR" },
+            ["upd_btn_later"] = new[] { "LATER", "PLUS TARD", "SPÄTER", "PIÙ TARDI", "MÁS TARDE", "MAIS TARDE" },
+            ["upd_btn_cancel"] = new[] { "CANCEL", "ANNULER", "ABBRECHEN", "ANNULLA", "CANCELAR", "CANCELAR" },
+            ["upd_btn_retry"] = new[] { "RETRY", "RÉESSAYER", "ERNEUT", "RIPROVA", "REINTENTAR", "TENTAR NOVAMENTE" },
+            ["upd_btn_browser"] = new[] { "BROWSER", "NAVIGATEUR", "BROWSER", "BROWSER", "NAVEGADOR", "NAVEGADOR" },
+            ["upd_badge_new"] = new[] { "UPDATE v{0}", "MAJ v{0}", "UPDATE v{0}", "AGG. v{0}", "ACT. v{0}", "ATUAL. v{0}" },
+            ["upd_checking"] = new[] { "Checking for updates...", "Recherche de mise à jour...", "Suche nach Updates...", "Ricerca aggiornamenti...", "Buscando actualizaciones...", "Procurando atualizações..." },
+            ["upd_up_to_date"] = new[] { "WildShot AR v{0} is up to date!", "WildShot AR v{0} est à jour !", "WildShot AR v{0} ist aktuell!", "WildShot AR v{0} è aggiornato!", "¡WildShot AR v{0} está al día!", "WildShot AR v{0} está atualizado!" },
+            ["upd_check_failed"] = new[] { "Could not check for updates (offline?).", "Impossible de vérifier les mises à jour (hors-ligne ?).", "Updates konnten nicht geprüft werden (offline?).", "Impossibile cercare aggiornamenti (offline?).", "No se pudo comprobar (¿sin conexión?).", "Falha ao verificar atualizações (offline?)." },
+            ["upd_downloading"] = new[] { "Downloading: {0}%  ({1:F1} / {2:F1} MB)", "Téléchargement : {0}%  ({1:F1} / {2:F1} Mo)", "Download: {0}%  ({1:F1} / {2:F1} MB)", "Download: {0}%  ({1:F1} / {2:F1} MB)", "Descargando: {0}%  ({1:F1} / {2:F1} MB)", "Baixando: {0}%  ({1:F1} / {2:F1} MB)" },
+            ["upd_downloading_indet"] = new[] { "Downloading... ({0:F1} MB)", "Téléchargement... ({0:F1} Mo)", "Download... ({0:F1} MB)", "Download... ({0:F1} MB)", "Descargando... ({0:F1} MB)", "Baixando... ({0:F1} MB)" },
+            ["upd_verifying"] = new[] { "Verifying APK...", "Vérification de l'APK...", "APK wird geprüft...", "Verifica APK...", "Verificando APK...", "Verificando APK..." },
+            ["upd_launching_installer"] = new[] { "Opening Android installer...", "Ouverture de l'installeur Android...", "Android-Installer wird geöffnet...", "Apertura programma di installazione...", "Abriendo instalador de Android...", "Abrindo instalador do Android..." },
+            ["upd_permission_needed"] = new[] { "Allow 'Install unknown apps' for WildShot AR, then return here.", "Autorisez « Installer des applis inconnues » pour WildShot AR, puis revenez ici.", "Erlaube „Unbekannte Apps installieren“ für WildShot AR und kehre zurück.", "Consenti «Installa app sconosciute» per WildShot AR e torna qui.", "Permite «Instalar apps desconocidas» para WildShot AR y vuelve aquí.", "Permita «Instalar apps desconhecidos» para WildShot AR e volte aqui." },
+            ["upd_download_failed"] = new[] { "Download failed. Retry or open in browser.", "Échec du téléchargement. Réessayez ou ouvrez dans le navigateur.", "Download fehlgeschlagen. Erneut versuchen oder Browser öffnen.", "Download non riuscito. Riprova o apri nel browser.", "Descarga fallida. Reintenta o abre en el navegador.", "Falha no download. Tente novamente ou abra no navegador." },
+            ["upd_fallback_browser"] = new[] { "Opening download in browser...", "Ouverture du téléchargement dans le navigateur...", "Download wird im Browser geöffnet...", "Apertura download nel browser...", "Abriendo descarga en el navegador...", "Abrindo download no navegador..." },
+            ["upd_cancelled"] = new[] { "Download cancelled.", "Téléchargement annulé.", "Download abgebrochen.", "Download annullato.", "Descarga cancelada.", "Download cancelado." }
         };
     }
 }

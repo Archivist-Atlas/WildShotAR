@@ -357,6 +357,12 @@ namespace ARLaserTag.Editor
                 new Vector2(-36f, 30f), new Vector2(240f, 86f), new Color(0.82f, 0.18f, 0.18f, 0.96f), 28, font);
             AttachLoc(quitGameMainBtn.GetComponentInChildren<TMP_Text>(), "btn_quit");
 
+            Button versionUpdateBtn = CreateChamferedButton("VersionUpdateButton", menuSafe.transform, s.ChamferedButton,
+                "v" + UnityEditor.PlayerSettings.bundleVersion, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
+                new Vector2(36f, 30f), new Vector2(250f, 72f), new Color(0.14f, 0.20f, 0.30f, 0.90f), 24, font);
+            TMP_Text versionUpdateLabel = versionUpdateBtn.GetComponentInChildren<TMP_Text>();
+            Image versionUpdateImage = versionUpdateBtn.GetComponent<Image>();
+
             WireFields(modeMenuCtrl, new Dictionary<string, Object>
             {
                 { "bgSoloImage", bgSoloImg },
@@ -1076,6 +1082,78 @@ namespace ARLaserTag.Editor
             settingsPanel.SetActive(false);
 
             // =====================================================================
+            // 7C. AUTO-UPDATE MODAL PANEL (GitHub Releases)
+            // =====================================================================
+            GameObject updateModalPanel = CreateRawPanel("UpdateModalPanel", canvasGo.transform,
+                Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f),
+                Vector2.zero, Vector2.zero, new Color(0.02f, 0.04f, 0.10f, 0.88f));
+            StretchFull(updateModalPanel.GetComponent<RectTransform>());
+
+            GameObject updateSafe = CreateUIObject("UpdateSafe", updateModalPanel.transform);
+            StretchFull(updateSafe.GetComponent<RectTransform>());
+            updateSafe.AddComponent<SafeAreaFitter>();
+
+            GameObject updateCard = CreateChamferedPanel("UpdateCard", updateSafe.transform, s.ChamferedPanel,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(1260f, 720f), Color.white);
+            AttachNeonGlowFrame(updateCard.transform, s.FrameGold);
+
+            TMP_Text updateHeaderTxt = CreateStyledHeaderBar("UpdateHeader", updateCard.transform, "MISE À JOUR DISPONIBLE", s.HeaderGlowLine, font, -22f, 44f);
+            AttachLoc(updateHeaderTxt, "upd_header");
+
+            TMP_Text updateVersionTxt = CreateTMP("UpdateVersionText", updateCard.transform,
+                "v1.0.8  →  v1.0.9", 30, TextAlignmentOptions.Center, new Color(1.0f, 0.86f, 0.28f, 1f), font, FontStyles.Bold | FontStyles.Italic);
+            updateVersionTxt.rectTransform.anchorMin = new Vector2(0.06f, 0.73f);
+            updateVersionTxt.rectTransform.anchorMax = new Vector2(0.94f, 0.82f);
+            ZeroOffsets(updateVersionTxt.rectTransform);
+            updateVersionTxt.raycastTarget = false;
+
+            GameObject updateNotesBox = CreateChamferedPanel("UpdateNotesBox", updateCard.transform, s.ChamferedPanel,
+                new Vector2(0.06f, 0.36f), new Vector2(0.94f, 0.72f), new Vector2(0.5f, 0.5f),
+                Vector2.zero, Vector2.zero, new Color(0.06f, 0.10f, 0.18f, 0.92f));
+            ZeroOffsets(updateNotesBox.GetComponent<RectTransform>());
+
+            TMP_Text updateNotesTxt = CreateTMP("UpdateNotesText", updateNotesBox.transform,
+                "", 23, TextAlignmentOptions.TopLeft, new Color(0.92f, 0.96f, 1f, 0.96f), font, FontStyles.Normal);
+            updateNotesTxt.rectTransform.anchorMin = new Vector2(0.04f, 0.08f);
+            updateNotesTxt.rectTransform.anchorMax = new Vector2(0.96f, 0.92f);
+            ZeroOffsets(updateNotesTxt.rectTransform);
+            updateNotesTxt.enableWordWrapping = true;
+            updateNotesTxt.lineSpacing = 8f;
+            updateNotesTxt.raycastTarget = false;
+
+            GameObject updateProgressContainer = CreateChamferedPanel("UpdateProgressContainer", updateCard.transform, s.ChamferedPanel,
+                new Vector2(0.06f, 0.27f), new Vector2(0.94f, 0.34f), new Vector2(0.5f, 0.5f),
+                Vector2.zero, Vector2.zero, new Color(0.10f, 0.15f, 0.24f, 0.96f));
+            ZeroOffsets(updateProgressContainer.GetComponent<RectTransform>());
+            Slider updateProgressSlider = CreateReloadProgressSlider(updateProgressContainer.transform, font);
+            updateProgressContainer.SetActive(false);
+
+            TMP_Text updateStatusTxt = CreateTMP("UpdateStatusText", updateCard.transform,
+                "", 23, TextAlignmentOptions.Center, new Color(0.36f, 0.90f, 1.0f, 1f), font, FontStyles.Bold);
+            updateStatusTxt.rectTransform.anchorMin = new Vector2(0.06f, 0.19f);
+            updateStatusTxt.rectTransform.anchorMax = new Vector2(0.94f, 0.27f);
+            ZeroOffsets(updateStatusTxt.rectTransform);
+            updateStatusTxt.raycastTarget = false;
+
+            Button updateDismissBtn = CreateChamferedButtonStretched("UpdateDismissButton", updateCard.transform, s.ChamferedButton,
+                "PLUS TARD", new Vector2(0.06f, 0.05f), new Vector2(0.34f, 0.16f),
+                new Color(0.24f, 0.32f, 0.48f, 1f), 26, font);
+            TMP_Text updateDismissLabel = updateDismissBtn.GetComponentInChildren<TMP_Text>();
+
+            Button updateBrowserBtn = CreateChamferedButtonStretched("UpdateBrowserButton", updateCard.transform, s.ChamferedButton,
+                "NAVIGATEUR", new Vector2(0.37f, 0.05f), new Vector2(0.63f, 0.16f),
+                new Color(0.16f, 0.46f, 0.74f, 1f), 24, font);
+            AttachLoc(updateBrowserBtn.GetComponentInChildren<TMP_Text>(), "upd_btn_browser");
+
+            Button updateInstallBtn = CreateChamferedButtonStretched("UpdateInstallButton", updateCard.transform, s.ChamferedButton,
+                "METTRE À JOUR", new Vector2(0.66f, 0.05f), new Vector2(0.94f, 0.16f),
+                new Color(0.10f, 0.76f, 0.46f, 1f), 26, font);
+            TMP_Text updateInstallLabel = updateInstallBtn.GetComponentInChildren<TMP_Text>();
+
+            updateModalPanel.SetActive(false);
+
+            // =====================================================================
             // 8. FULL-SCREEN PUBLISHER SPLASH VIDEO PANEL (HackOeil.mp4)
             // =====================================================================
             GameObject splashPanel = CreateRawPanel("SplashVideoPanel", canvasGo.transform,
@@ -1204,6 +1282,20 @@ namespace ARLaserTag.Editor
                 { "hapticsToggleButton", hapticsToggleBtn },
                 { "hapticsToggleText", hapticsToggleTxt },
                 { "hapticsToggleImage", hapticsToggleImg },
+                { "versionUpdateButton", versionUpdateBtn },
+                { "versionUpdateLabel", versionUpdateLabel },
+                { "versionUpdateImage", versionUpdateImage },
+                { "updateModalPanel", updateModalPanel },
+                { "updateVersionText", updateVersionTxt },
+                { "updateNotesText", updateNotesTxt },
+                { "updateProgressContainer", updateProgressContainer },
+                { "updateProgressSlider", updateProgressSlider },
+                { "updateStatusText", updateStatusTxt },
+                { "updateDismissButton", updateDismissBtn },
+                { "updateDismissLabel", updateDismissLabel },
+                { "updateBrowserButton", updateBrowserBtn },
+                { "updateInstallButton", updateInstallBtn },
+                { "updateInstallLabel", updateInstallLabel },
                 { "lobbyPanel", lobbyPanel },
                 { "pausePanel", pausePanel },
                 { "errorOverlayPanel", errorPanel },

@@ -42,6 +42,7 @@ namespace ARLaserTag.Core
         [SerializeField] private HapticManager hapticManager;
         [SerializeField] private AmbientAudioManager ambientAudio;
         [SerializeField] private SettingsManager settingsManager;
+        [SerializeField] private GitHubUpdateManager updateManager;
 
         [Header("Safety Settings")]
         [SerializeField] private bool requireSafetyDisclaimerOnLaunch = true;
@@ -58,6 +59,8 @@ namespace ARLaserTag.Core
         private bool _languagePickerOpenedFromMainMenu;
         private AppLanguage _pendingLanguage = AppLanguage.French;
         private bool _isFireHeld;
+        private bool _hasTriggeredAutoUpdateCheck;
+        private bool _updateModalDismissedThisSession;
 
         private void Awake()
         {
@@ -170,6 +173,16 @@ namespace ARLaserTag.Core
             {
                 int highScore = DuckHuntManager.GetGlobalBestHighScore();
                 uiManager.ShowMainMenu(true, highScore);
+                uiManager.SetAppVersionBadge(
+                    Application.version,
+                    updateManager != null && updateManager.HasUpdateAvailable,
+                    updateManager != null ? updateManager.LatestRelease.VersionString : null);
+            }
+
+            if (!_hasTriggeredAutoUpdateCheck && updateManager != null)
+            {
+                _hasTriggeredAutoUpdateCheck = true;
+                updateManager.CheckForUpdates(userInitiated: false);
             }
         }
 
@@ -1197,6 +1210,7 @@ namespace ARLaserTag.Core
             if (hapticManager == null) hapticManager = FindAnyObjectByType<HapticManager>();
             if (ambientAudio == null) ambientAudio = FindAnyObjectByType<AmbientAudioManager>();
             if (settingsManager == null) settingsManager = FindAnyObjectByType<SettingsManager>();
+            if (updateManager == null) updateManager = FindAnyObjectByType<GitHubUpdateManager>();
         }
 
         private void SubscribeEvents()
@@ -1328,6 +1342,19 @@ namespace ARLaserTag.Core
                 uiManager.OnRangeResetPressed += HandleRangeResetPressed;
                 uiManager.OnFireHoldChanged += HandleFireHoldChanged;
                 uiManager.OnFireModeTogglePressed += HandleFireModeTogglePressed;
+                uiManager.OnVersionBadgePressed += HandleVersionBadgePressed;
+                uiManager.OnUpdateInstallPressed += HandleUpdateInstallPressed;
+                uiManager.OnUpdateDismissPressed += HandleUpdateDismissPressed;
+                uiManager.OnUpdateBrowserPressed += HandleUpdateBrowserPressed;
+            }
+
+            if (updateManager != null)
+            {
+                updateManager.OnUpdateAvailable += HandleUpdateAvailable;
+                updateManager.OnDownloadStateChanged += HandleUpdateDownloadStateChanged;
+                updateManager.OnDownloadProgress += HandleUpdateDownloadProgress;
+                updateManager.OnStatusChanged += HandleUpdateStatusChanged;
+                updateManager.OnToastMessage += HandleUpdateToastMessage;
             }
         }
 
@@ -1460,6 +1487,100 @@ namespace ARLaserTag.Core
                 uiManager.OnRangeResetPressed -= HandleRangeResetPressed;
                 uiManager.OnFireHoldChanged -= HandleFireHoldChanged;
                 uiManager.OnFireModeTogglePressed -= HandleFireModeTogglePressed;
+                uiManager.OnVersionBadgePressed -= HandleVersionBadgePressed;
+                uiManager.OnUpdateInstallPressed -= HandleUpdateInstallPressed;
+                uiManager.OnUpdateDismissPressed -= HandleUpdateDismissPressed;
+                uiManager.OnUpdateBrowserPressed -= HandleUpdateBrowserPressed;
+            }
+
+            if (updateManager != null)
+            {
+                updateManager.OnUpdateAvailable -= HandleUpdateAvailable;
+                updateManager.OnDownloadStateChanged -= HandleUpdateDownloadStateChanged;
+                updateManager.OnDownloadProgress -= HandleUpdateDownloadProgress;
+                updateManager.OnStatusChanged -= HandleUpdateStatusChanged;
+                updateManager.OnToastMessage -= HandleUpdateToastMessage;
+            }
+        }
+
+        private void HandleVersionBadgePressed()
+        {
+            hapticManager?.TriggerLightTap();
+            ambientAudio?.PlayUiClick();
+            if (updateManager == null) return;
+
+            if (updateManager.HasUpdateAvailable)
+            {
+                uiManager?.ShowUpdateModal(updateManager.LatestRelease, Application.version);
+            }
+            else
+            {
+                updateManager.CheckForUpdates(userInitiated: true);
+            }
+        }
+
+        private void HandleUpdateAvailable(GitHubReleaseInfo info, bool userInitiated)
+        {
+            uiManager?.SetAppVersionBadge(Application.version, true, info.VersionString);
+            if (userInitiated || (CurrentState == AppSessionState.MainMenu && !_updateModalDismissedThisSession))
+            {
+                uiManager?.ShowUpdateModal(info, Application.version);
+            }
+        }
+
+        private void HandleUpdateInstallPressed()
+        {
+            hapticManager?.TriggerLightTap();
+            ambientAudio?.PlayUiConfirm();
+            updateManager?.StartDownloadAndInstall();
+        }
+
+        private void HandleUpdateDismissPressed()
+        {
+            hapticManager?.TriggerLightTap();
+            ambientAudio?.PlayUiBack();
+            if (updateManager != null && updateManager.IsDownloading)
+            {
+                updateManager.CancelDownload();
+            }
+            else
+            {
+                _updateModalDismissedThisSession = true;
+                uiManager?.HideUpdateModal();
+            }
+        }
+
+        private void HandleUpdateBrowserPressed()
+        {
+            hapticManager?.TriggerLightTap();
+            ambientAudio?.PlayUiClick();
+            updateManager?.OpenReleaseInBrowser();
+        }
+
+        private void HandleUpdateDownloadStateChanged(bool isDownloading)
+        {
+            uiManager?.SetUpdateDownloadingState(isDownloading);
+        }
+
+        private void HandleUpdateDownloadProgress(float progress01, long downloadedBytes, long totalBytes)
+        {
+            uiManager?.UpdateDownloadProgress(progress01, downloadedBytes, totalBytes);
+        }
+
+        private void HandleUpdateStatusChanged(string message, bool isError)
+        {
+            uiManager?.SetUpdateStatus(message, isError);
+        }
+
+        private void HandleUpdateToastMessage(string message)
+        {
+            if (CurrentState == AppSessionState.MainMenu)
+            {
+                uiManager?.FlashVersionBadgeMessage(message, 2.8f);
+            }
+            else
+            {
+                uiManager?.ShowToastMessage(message, 2.8f);
             }
         }
     }

@@ -104,6 +104,22 @@ namespace ARLaserTag.UI
         [SerializeField] private TMP_Text hapticsToggleText;
         [SerializeField] private Image hapticsToggleImage;
 
+        [Header("GitHub Auto-Update UI")]
+        [SerializeField] private Button versionUpdateButton;
+        [SerializeField] private TMP_Text versionUpdateLabel;
+        [SerializeField] private Image versionUpdateImage;
+        [SerializeField] private GameObject updateModalPanel;
+        [SerializeField] private TMP_Text updateVersionText;
+        [SerializeField] private TMP_Text updateNotesText;
+        [SerializeField] private GameObject updateProgressContainer;
+        [SerializeField] private Slider updateProgressSlider;
+        [SerializeField] private TMP_Text updateStatusText;
+        [SerializeField] private Button updateDismissButton;
+        [SerializeField] private TMP_Text updateDismissLabel;
+        [SerializeField] private Button updateBrowserButton;
+        [SerializeField] private Button updateInstallButton;
+        [SerializeField] private TMP_Text updateInstallLabel;
+
         [Header("Lobby Controls")]
         [SerializeField] private Button lobbyBackButton;
         [SerializeField] private TMP_InputField playerNameInput;
@@ -231,12 +247,19 @@ namespace ARLaserTag.UI
         public event Action OnRangeResetPressed;
         public event Action<bool> OnFireHoldChanged;
         public event Action OnFireModeTogglePressed;
+        public event Action OnVersionBadgePressed;
+        public event Action OnUpdateInstallPressed;
+        public event Action OnUpdateDismissPressed;
+        public event Action OnUpdateBrowserPressed;
 
         private Coroutine _crosshairPulseRoutine;
         private Coroutine _emptyFlashRoutine;
         private Coroutine _toastRoutine;
         private Coroutine _damageFlashRoutine;
         private Coroutine _hitmarkerRoutine;
+        private Coroutine _versionFlashRoutine;
+        private string _versionBadgeBaseText = "";
+        private Color _versionBadgeBaseColor = new Color(0.14f, 0.20f, 0.30f, 0.90f);
         private bool _isAmmoEmpty;
         private Image _reloadButtonImage;
         private Image[] _crosshairImages;
@@ -269,6 +292,7 @@ namespace ARLaserTag.UI
                 bool overlayOpen =
                     (pausePanel != null && pausePanel.activeSelf) ||
                     (settingsPanel != null && settingsPanel.activeSelf) ||
+                    (updateModalPanel != null && updateModalPanel.activeSelf) ||
                     (matchEndPanel != null && matchEndPanel.activeSelf) ||
                     (eliminatedBannerPanel != null && eliminatedBannerPanel.activeSelf);
                 bool showReticle = hudRoot.activeSelf && !overlayOpen;
@@ -315,6 +339,7 @@ namespace ARLaserTag.UI
             SetActiveSafe(eliminatedBannerPanel, false);
             SetActiveSafe(matchEndPanel, false);
             SetActiveSafe(errorOverlayPanel, false);
+            SetActiveSafe(updateModalPanel, false);
 
             if (splashVideoController != null)
             {
@@ -383,6 +408,7 @@ namespace ARLaserTag.UI
             SetActiveSafe(eliminatedBannerPanel, false);
             SetActiveSafe(matchEndPanel, false);
             SetActiveSafe(errorOverlayPanel, false);
+            SetActiveSafe(updateModalPanel, false);
         }
 
         public void ShowMainMenu(bool show, int savedDuckHighScore = 0)
@@ -600,6 +626,7 @@ namespace ARLaserTag.UI
             SetActiveSafe(eliminatedBannerPanel, false);
             SetActiveSafe(matchEndPanel, false);
             SetActiveSafe(errorOverlayPanel, false);
+            SetActiveSafe(updateModalPanel, false);
         }
 
         public void ShowGameplayHud()
@@ -1191,6 +1218,131 @@ namespace ARLaserTag.UI
             if (duckRadarHintText != null) duckRadarHintText.gameObject.SetActive(false);
             if (shootingRangeHudBar != null) shootingRangeHudBar.SetActive(false);
             if (quickJoinLanButton != null) quickJoinLanButton.gameObject.SetActive(false);
+            SetActiveSafe(updateModalPanel, false);
+            SetActiveSafe(updateProgressContainer, false);
+        }
+
+        public void SetAppVersionBadge(string currentVersion, bool hasUpdate, string remoteVersion = null)
+        {
+            if (_versionFlashRoutine != null)
+            {
+                StopCoroutine(_versionFlashRoutine);
+                _versionFlashRoutine = null;
+            }
+
+            if (hasUpdate && !string.IsNullOrEmpty(remoteVersion))
+            {
+                _versionBadgeBaseText = LocalizationManager.Format("upd_badge_new", remoteVersion);
+                _versionBadgeBaseColor = new Color(0.96f, 0.62f, 0.10f, 0.96f);
+            }
+            else
+            {
+                _versionBadgeBaseText = $"v{currentVersion}";
+                _versionBadgeBaseColor = new Color(0.14f, 0.20f, 0.30f, 0.90f);
+            }
+
+            if (versionUpdateLabel != null) versionUpdateLabel.text = _versionBadgeBaseText;
+            if (versionUpdateImage != null) versionUpdateImage.color = _versionBadgeBaseColor;
+        }
+
+        public void FlashVersionBadgeMessage(string message, float durationSeconds = 2.8f)
+        {
+            if (versionUpdateLabel == null || string.IsNullOrEmpty(message))
+            {
+                return;
+            }
+
+            if (_versionFlashRoutine != null)
+            {
+                StopCoroutine(_versionFlashRoutine);
+            }
+            _versionFlashRoutine = StartCoroutine(FlashVersionBadgeRoutine(message, durationSeconds));
+        }
+
+        private IEnumerator FlashVersionBadgeRoutine(string message, float durationSeconds)
+        {
+            versionUpdateLabel.text = message;
+            yield return new WaitForSecondsRealtime(durationSeconds);
+            if (versionUpdateLabel != null && !string.IsNullOrEmpty(_versionBadgeBaseText))
+            {
+                versionUpdateLabel.text = _versionBadgeBaseText;
+            }
+            _versionFlashRoutine = null;
+        }
+
+        public void ShowUpdateModal(GitHubReleaseInfo info, string currentVersion)
+        {
+            if (updateVersionText != null)
+            {
+                string sizeTag = info.ApkSizeBytes > 0L
+                    ? $"  •  {(info.ApkSizeBytes / (1024f * 1024f)):F1} MB"
+                    : "";
+                updateVersionText.text = $"v{currentVersion}  →  v{info.VersionString}{sizeTag}";
+            }
+
+            if (updateNotesText != null)
+            {
+                updateNotesText.text = !string.IsNullOrWhiteSpace(info.ReleaseNotes)
+                    ? info.ReleaseNotes
+                    : info.ReleaseTitle;
+            }
+
+            if (updateStatusText != null)
+            {
+                updateStatusText.text = "";
+            }
+
+            SetActiveSafe(updateProgressContainer, false);
+            if (updateProgressSlider != null) updateProgressSlider.value = 0f;
+            SetUpdateDownloadingState(false);
+            SetActiveSafe(updateModalPanel, true);
+        }
+
+        public void HideUpdateModal()
+        {
+            SetActiveSafe(updateModalPanel, false);
+        }
+
+        public void SetUpdateDownloadingState(bool isDownloading)
+        {
+            if (updateInstallButton != null) updateInstallButton.interactable = !isDownloading;
+            if (updateInstallLabel != null)
+            {
+                updateInstallLabel.text = LocalizationManager.Get("upd_btn_install");
+            }
+            if (updateDismissLabel != null)
+            {
+                updateDismissLabel.text = LocalizationManager.Get(isDownloading ? "upd_btn_cancel" : "upd_btn_later");
+            }
+            if (isDownloading)
+            {
+                SetActiveSafe(updateProgressContainer, true);
+            }
+        }
+
+        public void UpdateDownloadProgress(float progress01, long downloadedBytes, long totalBytes)
+        {
+            SetActiveSafe(updateProgressContainer, true);
+            if (updateProgressSlider != null)
+            {
+                updateProgressSlider.value = Mathf.Clamp01(progress01);
+            }
+        }
+
+        public void SetUpdateStatus(string message, bool isError)
+        {
+            if (updateStatusText != null)
+            {
+                updateStatusText.text = message ?? "";
+                updateStatusText.color = isError
+                    ? new Color(1.0f, 0.36f, 0.32f, 1f)
+                    : new Color(0.36f, 0.90f, 1.0f, 1f);
+            }
+
+            if (isError && updateInstallLabel != null)
+            {
+                updateInstallLabel.text = LocalizationManager.Get("upd_btn_retry");
+            }
         }
 
         private string ReadPlayerName()
@@ -1265,6 +1417,10 @@ namespace ARLaserTag.UI
             if (ambientVolumeSlider != null) ambientVolumeSlider.onValueChanged.AddListener(HandleAmbientVolChanged);
             if (gyroSensitivitySlider != null) gyroSensitivitySlider.onValueChanged.AddListener(HandleGyroSensChanged);
             if (touchSensitivitySlider != null) touchSensitivitySlider.onValueChanged.AddListener(HandleTouchSensChanged);
+            if (versionUpdateButton != null) versionUpdateButton.onClick.AddListener(HandleVersionBadgeClick);
+            if (updateInstallButton != null) updateInstallButton.onClick.AddListener(HandleUpdateInstallClick);
+            if (updateDismissButton != null) updateDismissButton.onClick.AddListener(HandleUpdateDismissClick);
+            if (updateBrowserButton != null) updateBrowserButton.onClick.AddListener(HandleUpdateBrowserClick);
 
             if (modeSelectMenu != null)
             {
@@ -1346,6 +1502,10 @@ namespace ARLaserTag.UI
             if (ambientVolumeSlider != null) ambientVolumeSlider.onValueChanged.RemoveListener(HandleAmbientVolChanged);
             if (gyroSensitivitySlider != null) gyroSensitivitySlider.onValueChanged.RemoveListener(HandleGyroSensChanged);
             if (touchSensitivitySlider != null) touchSensitivitySlider.onValueChanged.RemoveListener(HandleTouchSensChanged);
+            if (versionUpdateButton != null) versionUpdateButton.onClick.RemoveListener(HandleVersionBadgeClick);
+            if (updateInstallButton != null) updateInstallButton.onClick.RemoveListener(HandleUpdateInstallClick);
+            if (updateDismissButton != null) updateDismissButton.onClick.RemoveListener(HandleUpdateDismissClick);
+            if (updateBrowserButton != null) updateBrowserButton.onClick.RemoveListener(HandleUpdateBrowserClick);
 
             if (modeSelectMenu != null)
             {
@@ -1419,6 +1579,10 @@ namespace ARLaserTag.UI
         private void HandleAmbientVolChanged(float v) => OnAmbientVolumeChanged?.Invoke(v);
         private void HandleGyroSensChanged(float v) => OnGyroSensitivityChanged?.Invoke(v);
         private void HandleTouchSensChanged(float v) => OnTouchSensitivityChanged?.Invoke(v);
+        private void HandleVersionBadgeClick() => OnVersionBadgePressed?.Invoke();
+        private void HandleUpdateInstallClick() => OnUpdateInstallPressed?.Invoke();
+        private void HandleUpdateDismissClick() => OnUpdateDismissPressed?.Invoke();
+        private void HandleUpdateBrowserClick() => OnUpdateBrowserPressed?.Invoke();
         private void HandlePlayerNameEdited(string newName)
         {
             if (!string.IsNullOrWhiteSpace(newName))

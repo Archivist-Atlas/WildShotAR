@@ -908,6 +908,10 @@ namespace ARLaserTag.Editor
             settingsManagerGo.transform.SetParent(managersRoot.transform, false);
             SettingsManager settingsManager = settingsManagerGo.AddComponent<SettingsManager>();
 
+            GameObject updateManagerGo = new GameObject("GitHubUpdateManager");
+            updateManagerGo.transform.SetParent(managersRoot.transform, false);
+            GitHubUpdateManager updateManager = updateManagerGo.AddComponent<GitHubUpdateManager>();
+
             // 6. Wire Manager SerializedFields
             WireSerializedFields(arManager, new Dictionary<string, UnityEngine.Object>
             {
@@ -1013,7 +1017,8 @@ namespace ARLaserTag.Editor
                 { "uiManager", uiManager },
                 { "hapticManager", hapticManager },
                 { "ambientAudio", ambientAudio },
-                { "settingsManager", settingsManager }
+                { "settingsManager", settingsManager },
+                { "updateManager", updateManager }
             });
 
             // 7. Build Harmonized AAA Main Menu + Lobby + Mobile FPS HUD + Publisher Intro Video Splash (HackOeil.mp4)
