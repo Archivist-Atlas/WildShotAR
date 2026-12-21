@@ -1109,7 +1109,7 @@ namespace ARLaserTag.Editor
             updateVersionTxt.raycastTarget = false;
 
             GameObject updateNotesBox = CreateChamferedPanel("UpdateNotesBox", updateCard.transform, s.ChamferedPanel,
-                new Vector2(0.06f, 0.36f), new Vector2(0.94f, 0.72f), new Vector2(0.5f, 0.5f),
+                new Vector2(0.06f, 0.28f), new Vector2(0.94f, 0.72f), new Vector2(0.5f, 0.5f),
                 Vector2.zero, Vector2.zero, new Color(0.06f, 0.10f, 0.18f, 0.92f));
             ZeroOffsets(updateNotesBox.GetComponent<RectTransform>());
 
@@ -1122,13 +1122,6 @@ namespace ARLaserTag.Editor
             updateNotesTxt.lineSpacing = 8f;
             updateNotesTxt.raycastTarget = false;
 
-            GameObject updateProgressContainer = CreateChamferedPanel("UpdateProgressContainer", updateCard.transform, s.ChamferedPanel,
-                new Vector2(0.06f, 0.27f), new Vector2(0.94f, 0.34f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, Vector2.zero, new Color(0.10f, 0.15f, 0.24f, 0.96f));
-            ZeroOffsets(updateProgressContainer.GetComponent<RectTransform>());
-            Slider updateProgressSlider = CreateReloadProgressSlider(updateProgressContainer.transform, font);
-            updateProgressContainer.SetActive(false);
-
             TMP_Text updateStatusTxt = CreateTMP("UpdateStatusText", updateCard.transform,
                 "", 23, TextAlignmentOptions.Center, new Color(0.36f, 0.90f, 1.0f, 1f), font, FontStyles.Bold);
             updateStatusTxt.rectTransform.anchorMin = new Vector2(0.06f, 0.19f);
@@ -1137,19 +1130,14 @@ namespace ARLaserTag.Editor
             updateStatusTxt.raycastTarget = false;
 
             Button updateDismissBtn = CreateChamferedButtonStretched("UpdateDismissButton", updateCard.transform, s.ChamferedButton,
-                "PLUS TARD", new Vector2(0.06f, 0.05f), new Vector2(0.34f, 0.16f),
-                new Color(0.24f, 0.32f, 0.48f, 1f), 26, font);
-            TMP_Text updateDismissLabel = updateDismissBtn.GetComponentInChildren<TMP_Text>();
-
-            Button updateBrowserBtn = CreateChamferedButtonStretched("UpdateBrowserButton", updateCard.transform, s.ChamferedButton,
-                "NAVIGATEUR", new Vector2(0.37f, 0.05f), new Vector2(0.63f, 0.16f),
-                new Color(0.16f, 0.46f, 0.74f, 1f), 24, font);
-            AttachLoc(updateBrowserBtn.GetComponentInChildren<TMP_Text>(), "upd_btn_browser");
+                "PLUS TARD", new Vector2(0.08f, 0.05f), new Vector2(0.46f, 0.17f),
+                new Color(0.24f, 0.32f, 0.48f, 1f), 28, font);
+            AttachLoc(updateDismissBtn.GetComponentInChildren<TMP_Text>(), "upd_btn_later");
 
             Button updateInstallBtn = CreateChamferedButtonStretched("UpdateInstallButton", updateCard.transform, s.ChamferedButton,
-                "METTRE À JOUR", new Vector2(0.66f, 0.05f), new Vector2(0.94f, 0.16f),
-                new Color(0.10f, 0.76f, 0.46f, 1f), 26, font);
-            TMP_Text updateInstallLabel = updateInstallBtn.GetComponentInChildren<TMP_Text>();
+                "METTRE À JOUR", new Vector2(0.54f, 0.05f), new Vector2(0.92f, 0.17f),
+                new Color(0.10f, 0.76f, 0.46f, 1f), 28, font);
+            AttachLoc(updateInstallBtn.GetComponentInChildren<TMP_Text>(), "upd_btn_install");
 
             updateModalPanel.SetActive(false);
 
@@ -1288,14 +1276,9 @@ namespace ARLaserTag.Editor
                 { "updateModalPanel", updateModalPanel },
                 { "updateVersionText", updateVersionTxt },
                 { "updateNotesText", updateNotesTxt },
-                { "updateProgressContainer", updateProgressContainer },
-                { "updateProgressSlider", updateProgressSlider },
                 { "updateStatusText", updateStatusTxt },
                 { "updateDismissButton", updateDismissBtn },
-                { "updateDismissLabel", updateDismissLabel },
-                { "updateBrowserButton", updateBrowserBtn },
                 { "updateInstallButton", updateInstallBtn },
-                { "updateInstallLabel", updateInstallLabel },
                 { "lobbyPanel", lobbyPanel },
                 { "pausePanel", pausePanel },
                 { "errorOverlayPanel", errorPanel },

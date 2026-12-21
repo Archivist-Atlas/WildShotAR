@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using System.IO;
 using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -20,18 +19,14 @@ namespace ARLaserTag.Core
     }
 
     /// <summary>
-    /// Checks GitHub Releases (latest non-draft, non-prerelease) for a newer WildShot AR APK,
-    /// streams the APK directly to app cache, validates its ZIP/APK signature, handles Android's
-    /// unknown-app-install permission flow, and launches the native package installer via ApkUpdateProvider.
+    /// Checks GitHub Releases (latest non-draft, non-prerelease) for a newer WildShot AR APK
+    /// and opens the direct download link in the device browser when the user confirms update.
+    /// Zero sensitive Android permissions required (avoids REQUEST_INSTALL_PACKAGES / Play Protect warnings).
     /// </summary>
     public class GitHubUpdateManager : MonoBehaviour
     {
         public const string LatestReleaseApiUrl = "https://api.github.com/repos/Archivist-Atlas/WildShotAR/releases/latest";
         public const string ReleasesPageUrl = "https://github.com/Archivist-Atlas/WildShotAR/releases/latest";
-
-        private const string UpdateCacheSubdir = "updates";
-        private const string UpdateApkFileName = "WildShotAR_update.apk";
-        private const long MinValidApkBytes = 1024L * 1024L;
 
         [Serializable]
         private class GitHubAssetDto
@@ -55,34 +50,16 @@ namespace ARLaserTag.Core
 
         public bool HasUpdateAvailable { get; private set; }
         public bool IsChecking { get; private set; }
-        public bool IsDownloading { get; private set; }
         public GitHubReleaseInfo LatestRelease { get; private set; }
         public string CurrentVersion => Application.version;
 
         public event Action<GitHubReleaseInfo, bool> OnUpdateAvailable;
-        public event Action<float, long, long> OnDownloadProgress;
         public event Action<string, bool> OnStatusChanged;
-        public event Action<bool> OnDownloadStateChanged;
         public event Action<string> OnToastMessage;
-
-        private UnityWebRequest _activeDownloadRequest;
-        private bool _downloadCancelled;
-        private bool _pendingInstallAfterPermission;
-        private string _cachedApkPath;
-
-        private void Start()
-        {
-            CleanupStaleCachedApk();
-        }
-
-        private void OnDestroy()
-        {
-            CancelDownload();
-        }
 
         public void CheckForUpdates(bool userInitiated = false)
         {
-            if (IsChecking || IsDownloading)
+            if (IsChecking)
             {
                 return;
             }
@@ -95,41 +72,7 @@ namespace ARLaserTag.Core
             StartCoroutine(CheckForUpdatesRoutine(userInitiated));
         }
 
-        public void StartDownloadAndInstall()
-        {
-            if (IsDownloading || !HasUpdateAvailable)
-            {
-                return;
-            }
-
-            if (string.IsNullOrEmpty(LatestRelease.ApkDownloadUrl))
-            {
-                OpenReleaseInBrowser();
-                return;
-            }
-
-            StartCoroutine(DownloadAndInstallRoutine());
-        }
-
-        public void CancelDownload()
-        {
-            if (!IsDownloading)
-            {
-                return;
-            }
-
-            _downloadCancelled = true;
-            try
-            {
-                _activeDownloadRequest?.Abort();
-            }
-            catch
-            {
-                // Ignored: request may already be disposed.
-            }
-        }
-
-        public void OpenReleaseInBrowser()
+        public void OpenUpdateDownload()
         {
             string url = !string.IsNullOrEmpty(LatestRelease.ApkDownloadUrl)
                 ? LatestRelease.ApkDownloadUrl
@@ -216,241 +159,6 @@ namespace ARLaserTag.Core
             OnUpdateAvailable?.Invoke(info, userInitiated);
         }
 
-        private IEnumerator DownloadAndInstallRoutine()
-        {
-            _downloadCancelled = false;
-            _pendingInstallAfterPermission = false;
-            IsDownloading = true;
-            OnDownloadStateChanged?.Invoke(true);
-
-            string apkPath = ResolveUpdateApkPath();
-            _cachedApkPath = apkPath;
-            TryDeleteFile(apkPath);
-
-            long expectedSize = LatestRelease.ApkSizeBytes;
-            OnDownloadProgress?.Invoke(0f, 0L, expectedSize);
-            OnStatusChanged?.Invoke(LocalizationManager.Format("upd_downloading_indet", 0f), false);
-
-            using UnityWebRequest req = new UnityWebRequest(LatestRelease.ApkDownloadUrl, UnityWebRequest.kHttpVerbGET);
-            req.redirectLimit = 10;
-            req.SetRequestHeader("User-Agent", $"WildShotAR/{Application.version}");
-            req.downloadHandler = new DownloadHandlerFile(apkPath) { removeFileOnAbort = true };
-
-            _activeDownloadRequest = req;
-            UnityWebRequestAsyncOperation op = req.SendWebRequest();
-
-            while (!op.isDone)
-            {
-                if (_downloadCancelled)
-                {
-                    break;
-                }
-
-                long downloaded = (long)req.downloadedBytes;
-                long total = expectedSize > 0L ? expectedSize : GetContentLengthHeader(req);
-                float progress01 = total > 0L ? Mathf.Clamp01((float)downloaded / total) : Mathf.Clamp01(req.downloadProgress);
-
-                OnDownloadProgress?.Invoke(progress01, downloaded, total);
-
-                float dlMb = downloaded / (1024f * 1024f);
-                if (total > 0L)
-                {
-                    float totalMb = total / (1024f * 1024f);
-                    int pct = Mathf.Clamp(Mathf.RoundToInt(progress01 * 100f), 0, 99);
-                    OnStatusChanged?.Invoke(LocalizationManager.Format("upd_downloading", pct, dlMb, totalMb), false);
-                }
-                else
-                {
-                    OnStatusChanged?.Invoke(LocalizationManager.Format("upd_downloading_indet", dlMb), false);
-                }
-
-                yield return null;
-            }
-
-            _activeDownloadRequest = null;
-
-            if (_downloadCancelled)
-            {
-                TryDeleteFile(apkPath);
-                IsDownloading = false;
-                OnDownloadStateChanged?.Invoke(false);
-                OnStatusChanged?.Invoke(LocalizationManager.Get("upd_cancelled"), false);
-                yield break;
-            }
-
-            if (req.result != UnityWebRequest.Result.Success)
-            {
-                Debug.LogWarning($"[GitHubUpdateManager] APK download failed: {req.error} (HTTP {req.responseCode})");
-                TryDeleteFile(apkPath);
-                IsDownloading = false;
-                OnDownloadStateChanged?.Invoke(false);
-                OnStatusChanged?.Invoke(LocalizationManager.Get("upd_download_failed"), true);
-                yield break;
-            }
-
-            long finalSize = expectedSize > 0L ? expectedSize : (long)req.downloadedBytes;
-            OnDownloadProgress?.Invoke(1f, finalSize, finalSize);
-            OnStatusChanged?.Invoke(LocalizationManager.Get("upd_verifying"), false);
-            yield return null;
-
-            if (!ValidateDownloadedApk(apkPath, expectedSize))
-            {
-                Debug.LogWarning($"[GitHubUpdateManager] Downloaded APK failed validation: path={apkPath}, expectedSize={expectedSize}");
-                TryDeleteFile(apkPath);
-                IsDownloading = false;
-                OnDownloadStateChanged?.Invoke(false);
-                OnStatusChanged?.Invoke(LocalizationManager.Get("upd_download_failed"), true);
-                yield break;
-            }
-
-            IsDownloading = false;
-            OnDownloadStateChanged?.Invoke(false);
-            ProceedToInstall();
-        }
-
-        private void ProceedToInstall()
-        {
-#if UNITY_ANDROID && !UNITY_EDITOR
-            try
-            {
-                using AndroidJavaClass unityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
-                using AndroidJavaObject activity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity");
-                using AndroidJavaClass helper = new AndroidJavaClass("com.arlasertag.prototype.ApkUpdateHelper");
-
-                bool canInstall = helper.CallStatic<bool>("canRequestPackageInstalls", activity);
-                if (!canInstall)
-                {
-                    _pendingInstallAfterPermission = true;
-                    OnStatusChanged?.Invoke(LocalizationManager.Get("upd_permission_needed"), false);
-                    bool opened = helper.CallStatic<bool>("openUnknownAppSourcesSettings", activity);
-                    if (!opened)
-                    {
-                        _pendingInstallAfterPermission = false;
-                        OpenReleaseInBrowser();
-                    }
-                    return;
-                }
-
-                OnStatusChanged?.Invoke(LocalizationManager.Get("upd_launching_installer"), false);
-                string error = helper.CallStatic<string>("installApk", activity);
-                if (!string.IsNullOrEmpty(error))
-                {
-                    Debug.LogWarning($"[GitHubUpdateManager] Native installApk failed: {error}");
-                    OpenReleaseInBrowser();
-                }
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning($"[GitHubUpdateManager] Android install bridge error: {ex.Message}");
-                OpenReleaseInBrowser();
-            }
-#else
-            OpenReleaseInBrowser();
-#endif
-        }
-
-        private void OnApplicationFocus(bool hasFocus)
-        {
-#if UNITY_ANDROID && !UNITY_EDITOR
-            if (!hasFocus || !_pendingInstallAfterPermission)
-            {
-                return;
-            }
-
-            _pendingInstallAfterPermission = false;
-            try
-            {
-                using AndroidJavaClass unityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
-                using AndroidJavaObject activity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity");
-                using AndroidJavaClass helper = new AndroidJavaClass("com.arlasertag.prototype.ApkUpdateHelper");
-
-                if (helper.CallStatic<bool>("canRequestPackageInstalls", activity))
-                {
-                    OnStatusChanged?.Invoke(LocalizationManager.Get("upd_launching_installer"), false);
-                    string error = helper.CallStatic<string>("installApk", activity);
-                    if (!string.IsNullOrEmpty(error))
-                    {
-                        Debug.LogWarning($"[GitHubUpdateManager] Deferred installApk failed: {error}");
-                        OpenReleaseInBrowser();
-                    }
-                }
-                else
-                {
-                    OnStatusChanged?.Invoke(LocalizationManager.Get("upd_permission_needed"), true);
-                }
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning($"[GitHubUpdateManager] Deferred permission check failed: {ex.Message}");
-                OpenReleaseInBrowser();
-            }
-#endif
-        }
-
-        private string ResolveUpdateApkPath()
-        {
-#if UNITY_ANDROID && !UNITY_EDITOR
-            try
-            {
-                using AndroidJavaClass unityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
-                using AndroidJavaObject activity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity");
-                using AndroidJavaClass helper = new AndroidJavaClass("com.arlasertag.prototype.ApkUpdateHelper");
-                string nativePath = helper.CallStatic<string>("getUpdateApkPath", activity);
-                if (!string.IsNullOrEmpty(nativePath))
-                {
-                    return nativePath;
-                }
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning($"[GitHubUpdateManager] Falling back to Unity cache path: {ex.Message}");
-            }
-#endif
-            string dir = Path.Combine(Application.temporaryCachePath, UpdateCacheSubdir);
-            Directory.CreateDirectory(dir);
-            return Path.Combine(dir, UpdateApkFileName);
-        }
-
-        private void CleanupStaleCachedApk()
-        {
-            TryDeleteFile(ResolveUpdateApkPath());
-            if (!string.IsNullOrEmpty(_cachedApkPath))
-            {
-                TryDeleteFile(_cachedApkPath);
-            }
-        }
-
-        private static bool ValidateDownloadedApk(string path, long expectedSize)
-        {
-            try
-            {
-                if (!File.Exists(path)) return false;
-
-                FileInfo fi = new FileInfo(path);
-                if (fi.Length < MinValidApkBytes) return false;
-                if (expectedSize > 0L && fi.Length != expectedSize) return false;
-
-                byte[] header = new byte[4];
-                using (FileStream fs = File.OpenRead(path))
-                {
-                    if (fs.Read(header, 0, 4) != 4) return false;
-                }
-
-                // APK is a ZIP archive starting with local file header signature PK\x03\x04
-                return header[0] == 0x50 && header[1] == 0x4B && header[2] == 0x03 && header[3] == 0x04;
-            }
-            catch
-            {
-                return false;
-            }
-        }
-
-        private static long GetContentLengthHeader(UnityWebRequest req)
-        {
-            string val = req.GetResponseHeader("Content-Length");
-            return long.TryParse(val, out long parsed) && parsed > 0L ? parsed : 0L;
-        }
-
         private static GitHubAssetDto FindApkAsset(GitHubAssetDto[] assets)
         {
             if (assets == null) return null;
@@ -525,27 +233,12 @@ namespace ARLaserTag.Core
             text = text.Replace("**", "").Replace("`", "");
             text = Regex.Replace(text, @"\n{3,}", "\n\n").Trim();
 
-            const int maxChars = 380;
+            const int maxChars = 460;
             if (text.Length > maxChars)
             {
                 text = text.Substring(0, maxChars).TrimEnd() + "…";
             }
             return text;
-        }
-
-        private static void TryDeleteFile(string path)
-        {
-            try
-            {
-                if (!string.IsNullOrEmpty(path) && File.Exists(path))
-                {
-                    File.Delete(path);
-                }
-            }
-            catch
-            {
-                // Ignored: cache cleanup is best-effort.
-            }
         }
     }
 }

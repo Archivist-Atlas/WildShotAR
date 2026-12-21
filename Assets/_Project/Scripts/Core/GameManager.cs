@@ -1345,14 +1345,11 @@ namespace ARLaserTag.Core
                 uiManager.OnVersionBadgePressed += HandleVersionBadgePressed;
                 uiManager.OnUpdateInstallPressed += HandleUpdateInstallPressed;
                 uiManager.OnUpdateDismissPressed += HandleUpdateDismissPressed;
-                uiManager.OnUpdateBrowserPressed += HandleUpdateBrowserPressed;
             }
 
             if (updateManager != null)
             {
                 updateManager.OnUpdateAvailable += HandleUpdateAvailable;
-                updateManager.OnDownloadStateChanged += HandleUpdateDownloadStateChanged;
-                updateManager.OnDownloadProgress += HandleUpdateDownloadProgress;
                 updateManager.OnStatusChanged += HandleUpdateStatusChanged;
                 updateManager.OnToastMessage += HandleUpdateToastMessage;
             }
@@ -1490,14 +1487,11 @@ namespace ARLaserTag.Core
                 uiManager.OnVersionBadgePressed -= HandleVersionBadgePressed;
                 uiManager.OnUpdateInstallPressed -= HandleUpdateInstallPressed;
                 uiManager.OnUpdateDismissPressed -= HandleUpdateDismissPressed;
-                uiManager.OnUpdateBrowserPressed -= HandleUpdateBrowserPressed;
             }
 
             if (updateManager != null)
             {
                 updateManager.OnUpdateAvailable -= HandleUpdateAvailable;
-                updateManager.OnDownloadStateChanged -= HandleUpdateDownloadStateChanged;
-                updateManager.OnDownloadProgress -= HandleUpdateDownloadProgress;
                 updateManager.OnStatusChanged -= HandleUpdateStatusChanged;
                 updateManager.OnToastMessage -= HandleUpdateToastMessage;
             }
@@ -1532,39 +1526,15 @@ namespace ARLaserTag.Core
         {
             hapticManager?.TriggerLightTap();
             ambientAudio?.PlayUiConfirm();
-            updateManager?.StartDownloadAndInstall();
+            updateManager?.OpenUpdateDownload();
         }
 
         private void HandleUpdateDismissPressed()
         {
             hapticManager?.TriggerLightTap();
             ambientAudio?.PlayUiBack();
-            if (updateManager != null && updateManager.IsDownloading)
-            {
-                updateManager.CancelDownload();
-            }
-            else
-            {
-                _updateModalDismissedThisSession = true;
-                uiManager?.HideUpdateModal();
-            }
-        }
-
-        private void HandleUpdateBrowserPressed()
-        {
-            hapticManager?.TriggerLightTap();
-            ambientAudio?.PlayUiClick();
-            updateManager?.OpenReleaseInBrowser();
-        }
-
-        private void HandleUpdateDownloadStateChanged(bool isDownloading)
-        {
-            uiManager?.SetUpdateDownloadingState(isDownloading);
-        }
-
-        private void HandleUpdateDownloadProgress(float progress01, long downloadedBytes, long totalBytes)
-        {
-            uiManager?.UpdateDownloadProgress(progress01, downloadedBytes, totalBytes);
+            _updateModalDismissedThisSession = true;
+            uiManager?.HideUpdateModal();
         }
 
         private void HandleUpdateStatusChanged(string message, bool isError)

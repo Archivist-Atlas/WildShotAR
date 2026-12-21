@@ -8,12 +8,6 @@
       </intent-filter>
       <meta-data android:name="unityplayer.UnityActivity" android:value="true" />
     </activity>
-    <provider
-        android:name="com.arlasertag.prototype.ApkUpdateProvider"
-        android:authorities="${applicationId}.apkupdateprovider"
-        android:exported="false"
-        android:grantUriPermissions="true" />
   </application>
   <uses-permission android:name="android.permission.VIBRATE" />
-  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 </manifest>

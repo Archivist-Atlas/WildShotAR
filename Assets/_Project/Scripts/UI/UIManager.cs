@@ -111,14 +111,9 @@ namespace ARLaserTag.UI
         [SerializeField] private GameObject updateModalPanel;
         [SerializeField] private TMP_Text updateVersionText;
         [SerializeField] private TMP_Text updateNotesText;
-        [SerializeField] private GameObject updateProgressContainer;
-        [SerializeField] private Slider updateProgressSlider;
         [SerializeField] private TMP_Text updateStatusText;
         [SerializeField] private Button updateDismissButton;
-        [SerializeField] private TMP_Text updateDismissLabel;
-        [SerializeField] private Button updateBrowserButton;
         [SerializeField] private Button updateInstallButton;
-        [SerializeField] private TMP_Text updateInstallLabel;
 
         [Header("Lobby Controls")]
         [SerializeField] private Button lobbyBackButton;
@@ -250,7 +245,6 @@ namespace ARLaserTag.UI
         public event Action OnVersionBadgePressed;
         public event Action OnUpdateInstallPressed;
         public event Action OnUpdateDismissPressed;
-        public event Action OnUpdateBrowserPressed;
 
         private Coroutine _crosshairPulseRoutine;
         private Coroutine _emptyFlashRoutine;
@@ -1219,7 +1213,6 @@ namespace ARLaserTag.UI
             if (shootingRangeHudBar != null) shootingRangeHudBar.SetActive(false);
             if (quickJoinLanButton != null) quickJoinLanButton.gameObject.SetActive(false);
             SetActiveSafe(updateModalPanel, false);
-            SetActiveSafe(updateProgressContainer, false);
         }
 
         public void SetAppVersionBadge(string currentVersion, bool hasUpdate, string remoteVersion = null)
@@ -1292,41 +1285,12 @@ namespace ARLaserTag.UI
                 updateStatusText.text = "";
             }
 
-            SetActiveSafe(updateProgressContainer, false);
-            if (updateProgressSlider != null) updateProgressSlider.value = 0f;
-            SetUpdateDownloadingState(false);
             SetActiveSafe(updateModalPanel, true);
         }
 
         public void HideUpdateModal()
         {
             SetActiveSafe(updateModalPanel, false);
-        }
-
-        public void SetUpdateDownloadingState(bool isDownloading)
-        {
-            if (updateInstallButton != null) updateInstallButton.interactable = !isDownloading;
-            if (updateInstallLabel != null)
-            {
-                updateInstallLabel.text = LocalizationManager.Get("upd_btn_install");
-            }
-            if (updateDismissLabel != null)
-            {
-                updateDismissLabel.text = LocalizationManager.Get(isDownloading ? "upd_btn_cancel" : "upd_btn_later");
-            }
-            if (isDownloading)
-            {
-                SetActiveSafe(updateProgressContainer, true);
-            }
-        }
-
-        public void UpdateDownloadProgress(float progress01, long downloadedBytes, long totalBytes)
-        {
-            SetActiveSafe(updateProgressContainer, true);
-            if (updateProgressSlider != null)
-            {
-                updateProgressSlider.value = Mathf.Clamp01(progress01);
-            }
         }
 
         public void SetUpdateStatus(string message, bool isError)
@@ -1337,11 +1301,6 @@ namespace ARLaserTag.UI
                 updateStatusText.color = isError
                     ? new Color(1.0f, 0.36f, 0.32f, 1f)
                     : new Color(0.36f, 0.90f, 1.0f, 1f);
-            }
-
-            if (isError && updateInstallLabel != null)
-            {
-                updateInstallLabel.text = LocalizationManager.Get("upd_btn_retry");
             }
         }
 
@@ -1420,7 +1379,6 @@ namespace ARLaserTag.UI
             if (versionUpdateButton != null) versionUpdateButton.onClick.AddListener(HandleVersionBadgeClick);
             if (updateInstallButton != null) updateInstallButton.onClick.AddListener(HandleUpdateInstallClick);
             if (updateDismissButton != null) updateDismissButton.onClick.AddListener(HandleUpdateDismissClick);
-            if (updateBrowserButton != null) updateBrowserButton.onClick.AddListener(HandleUpdateBrowserClick);
 
             if (modeSelectMenu != null)
             {
@@ -1505,7 +1463,6 @@ namespace ARLaserTag.UI
             if (versionUpdateButton != null) versionUpdateButton.onClick.RemoveListener(HandleVersionBadgeClick);
             if (updateInstallButton != null) updateInstallButton.onClick.RemoveListener(HandleUpdateInstallClick);
             if (updateDismissButton != null) updateDismissButton.onClick.RemoveListener(HandleUpdateDismissClick);
-            if (updateBrowserButton != null) updateBrowserButton.onClick.RemoveListener(HandleUpdateBrowserClick);
 
             if (modeSelectMenu != null)
             {
@@ -1582,7 +1539,6 @@ namespace ARLaserTag.UI
         private void HandleVersionBadgeClick() => OnVersionBadgePressed?.Invoke();
         private void HandleUpdateInstallClick() => OnUpdateInstallPressed?.Invoke();
         private void HandleUpdateDismissClick() => OnUpdateDismissPressed?.Invoke();
-        private void HandleUpdateBrowserClick() => OnUpdateBrowserPressed?.Invoke();
         private void HandlePlayerNameEdited(string newName)
         {
             if (!string.IsNullOrWhiteSpace(newName))
