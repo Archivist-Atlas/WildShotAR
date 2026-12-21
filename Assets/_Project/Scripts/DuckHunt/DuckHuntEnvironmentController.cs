@@ -530,7 +530,7 @@ namespace ARLaserTag.DuckHunt
             };
         }
 
-        private static float ComputeActiveCameraEyeY(DuckHuntEnvironment env, float x = 0f, float z = 0f)
+        public static float ComputeActiveCameraEyeY(DuckHuntEnvironment env, float x = 0f, float z = 0f)
         {
             return env switch
             {

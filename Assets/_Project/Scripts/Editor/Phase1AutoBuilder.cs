@@ -79,7 +79,7 @@ namespace ARLaserTag.Editor
         private const string PersonOnnxPath = "Assets/_Project/ML/yolov8n_person.onnx";
         private const string AppIconPath = "Assets/_Project/Art/UI/AppIcon_ARFPS.png";
         private const string SplashVideoPath = "Assets/_Project/Video/HackOeil.mp4";
-        private const string ApkOutputPath = "Builds/WildShotAR_v107.apk";
+        private const string ApkOutputPath = "Builds/WildShotAR_v108.apk";
 
         [MenuItem("WildShot AR/1. Setup Project & Scene")]
         public static void SetupProjectAndScene()
@@ -623,8 +623,8 @@ namespace ARLaserTag.Editor
             PlayerSettings.companyName = "HackOeil";
             PlayerSettings.productName = "WildShot AR";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.arlasertag.prototype");
-            PlayerSettings.bundleVersion = "1.0.7";
-            PlayerSettings.Android.bundleVersionCode = 40;
+            PlayerSettings.bundleVersion = "1.0.8";
+            PlayerSettings.Android.bundleVersionCode = 41;
 
             // Android API 26 (Android 8.0) supports ARCore + native VibrationEffect
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;

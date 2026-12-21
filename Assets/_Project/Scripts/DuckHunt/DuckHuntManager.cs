@@ -831,9 +831,10 @@ namespace ARLaserTag.DuckHunt
                 bool is180 = ActiveAngleMode == DuckHuntAngleMode.Mode180;
                 float angle = is180 ? (UnityEngine.Random.value < 0.5f ? -50f : 50f) : UnityEngine.Random.Range(-175f, 175f);
                 float dist = UnityEngine.Random.Range(9.5f, 14.5f);
-                float height = UnityEngine.Random.Range(1.6f, 4.3f);
+                float height = is180 ? UnityEngine.Random.Range(1.8f, 4.6f) : UnityEngine.Random.Range(1.6f, 4.4f);
+                Vector3 arenaCenter = new Vector3(0f, DuckHuntEnvironmentController.ComputeActiveCameraEyeY(ActiveEnvironment), 0f);
                 Vector3 dir = Quaternion.Euler(0f, angle, 0f) * Vector3.forward;
-                Vector3 startPos = dir * dist + Vector3.up * height;
+                Vector3 startPos = arenaCenter + dir * dist + Vector3.up * height;
 
                 DuckVariant variant = PickVariantForWave(CurrentWave);
                 int pts = variant switch
@@ -858,13 +859,14 @@ namespace ARLaserTag.DuckHunt
             if (!IsRunning || !IsMultiplayerMode) return;
 
             Camera cam = arManager != null ? arManager.ARCamera : Camera.main;
+            Vector3 arenaCenter = new Vector3(0f, DuckHuntEnvironmentController.ComputeActiveCameraEyeY(ActiveEnvironment), 0f);
             GameObject duckGo = new GameObject($"NetDuck_{duckId}_{variant}");
             duckGo.transform.position = startPos;
 
             BuildDuckVisual(duckGo.transform, variant, out Transform visualRoot, out Transform wingL, out Transform wingR, out Color featherCol);
             DuckTarget target = duckGo.AddComponent<DuckTarget>();
-            target.Initialize(variant, cam, Vector3.zero, speedMult, visualRoot, wingL, wingR, featherCol, is180, Vector3.forward);
-            target.ConfigureDeterministicNetworkFlight(duckId, seed, startPos, Vector3.zero, speedMult, is180);
+            target.Initialize(variant, cam, arenaCenter, speedMult, visualRoot, wingL, wingR, featherCol, is180, Vector3.forward);
+            target.ConfigureDeterministicNetworkFlight(duckId, seed, startPos, arenaCenter, speedMult, is180);
             target.OnDuckEscaped += HandleDuckEscaped;
 
             _activeDucks.Add(target);

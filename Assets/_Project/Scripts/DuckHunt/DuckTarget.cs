@@ -75,14 +75,15 @@ namespace ARLaserTag.DuckHunt
             NetworkDuckId = duckId;
             _useDeterministicFlight = true;
             _detSeed = seed;
+            _anchorCenter = center;
             Vector3 rel = startPos - center;
             _detRadius = Mathf.Clamp(new Vector2(rel.x, rel.z).magnitude, 9.0f, 15.0f);
-            _detBaseHeight = Mathf.Clamp(rel.y, 1.5f, 4.4f);
+            _detBaseHeight = Mathf.Clamp(rel.y, 1.4f, 4.8f);
             _detStartAngleDeg = Mathf.Atan2(rel.x, rel.z) * Mathf.Rad2Deg;
             float dirSign = (_detStartAngleDeg >= 0f) ? -1f : 1f;
             float baseDegPerSec = (is180 ? 22f : 28f) * speedMultiplier * (0.85f + (seed % 0.35f));
             _detAngularVelDeg = dirSign * baseDegPerSec;
-            _detBobAmp = 0.65f + (seed * 1.7f % 0.55f);
+            _detBobAmp = 0.45f + (seed * 1.7f % 0.35f);
             _maxLifetimeSeconds = 11.5f;
         }
 
@@ -235,14 +236,17 @@ namespace ARLaserTag.DuckHunt
 
                 float rad = angleDeg * Mathf.Deg2Rad;
                 float radius = _detRadius + Mathf.Sin(t * 0.9f + _detSeed * 2.1f) * 1.4f;
-                float y = _detBaseHeight + Mathf.Sin(t * 2.2f + _detSeed * 3.3f) * _detBobAmp;
+                float y = _anchorCenter.y + _detBaseHeight + Mathf.Sin(t * 2.2f + _detSeed * 3.3f) * _detBobAmp;
                 if (t >= _maxLifetimeSeconds)
                 {
                     y += (t - _maxLifetimeSeconds) * 4.5f;
                 }
 
                 Vector3 prevPos = transform.position;
-                Vector3 nextPos = new Vector3(Mathf.Sin(rad) * radius, y, Mathf.Cos(rad) * radius);
+                Vector3 nextPos = new Vector3(
+                    _anchorCenter.x + Mathf.Sin(rad) * radius,
+                    y,
+                    _anchorCenter.z + Mathf.Cos(rad) * radius);
                 Vector3 delta = nextPos - prevPos;
                 _velocity = Time.deltaTime > 0.0001f ? delta / Time.deltaTime : _velocity;
                 transform.position = nextPos;
